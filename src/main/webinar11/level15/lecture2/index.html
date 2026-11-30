@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Multi-agent: правила и антикритерии — пять вопросов перед запуском, shared state, safety net, fitness check, coordination cost и профессиональный verdict.">
+  <title>Claude Code — 15 уровень, лекция 2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture1/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Multi-agent</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">15 уровень · лекция 2</div>
+    </header>
+
+    <div class="lead">
+      Три Claude не работают втрое сильнее автоматически. Перед multi-agent нужен fitness check: независимые потоки, разделяемый ownership, отдельная проверка, safety net и ресурс на human decisions.
+    </div>
+
+    <section>
+      <h2>1. Три Claude не работают втрое сильнее</h2>
+      <p>Safe default вы уже знаете: один Claude, а параллельность сначала нужно оправдать задачей. Теперь важно не просто повторить это правило, а сделать его жёстче — прогнать идею multi-agent через fitness check.</p>
+      <p>Самая опасная иллюзия здесь всё та же: «Один Claude помогает, значит три помогут втрое». Иногда так и есть — но лишь когда заранее ясно, кто что трогает, как это проверяется и где человек жмёт стоп. Иначе каждый агент даёт не ускорение, а coordination cost.</p>
+      <table>
+        <thead><tr><th>Вид затрат</th><th>Как это выглядит в работе</th></tr></thead>
+        <tbody>
+          <tr><td>Токены и контекст</td><td>Один и тот же task spec читают несколько ролей, часть контекста дублируется</td></tr>
+          <tr><td>Внимание человека</td><td>Нужно читать не один результат, а два-три и принимать промежуточные решения</td></tr>
+          <tr><td>Синхронизация</td><td>Кто ждёт кого, кто обновляет assumptions, кто владелец текущего состояния</td></tr>
+          <tr><td>Merge-риск</td><td>Разные роли приходят к пересекающимся изменениям или конфликтующим выводам</td></tr>
+          <tr><td>Ложная уверенность</td><td>Два агента могут одинаково уверенно разделять одну и ту же неверную гипотезу</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Чем больше агентов вы запускаете, тем строже должны быть ownership, verification и human checkpoints.</div>
+      <p>Если задача — исправить одну опечатку в тексте кнопки, multi-agent не ускоряет работу. Он просто превращает трёхсекундную правку в маленький корпоративный процесс. Красиво? Возможно. Полезно — как микросервис для калькулятора чаевых.</p>
+    </section>
+
+    <section>
+      <h2>2. Пять вопросов, которые задают до запуска</h2>
+      <p>Это всё тот же первый инженерный вопрос — нужна ли параллельность вообще, — только в более жёсткой форме. Теперь нас интересует не просто «можно ли разделить работу», а выдержит ли идея ownership, verification и human bandwidth.</p>
+      <pre><code>Есть задача
+  → Есть независимые потоки работы?
+      → нет: один Claude / plan mode
+      → да: можно разделить ownership?
+          → нет: один Claude / plan mode
+          → да: есть отдельная проверка результата?
+              → нет: сначала добавить safety net
+              → да: есть ресурс на промежуточные human decisions?
+                  → нет: один Claude / plan mode
+                  → да: multi-agent оправдан</code></pre>
+      <table>
+        <thead><tr><th>Вопрос</th><th>Если «да»</th><th>Если «нет»</th></tr></thead>
+        <tbody>
+          <tr><td>Есть ли независимые потоки работы?</td><td>Можно думать о параллельности</td><td>Остаёмся в single-agent режиме</td></tr>
+          <tr><td>Можно ли разделить ownership по файлам, модулям или слоям?</td><td>Конфликтов станет меньше</td><td>Параллельность быстро упрётся в shared state</td></tr>
+          <tr><td>Можно ли проверить результат каждой роли отдельно?</td><td>Результаты можно принимать независимо</td><td>Получите красивые, но непроверяемые отчёты</td></tr>
+          <tr><td>Есть ли safety net — тесты, локальные проверки, понятный способ верификации?</td><td>Ошибки будут обнаруживаться рано</td><td>Multi-agent начнёт размножать дефекты</td></tr>
+          <tr><td>Есть ли ресурс на промежуточные решения человека?</td><td>Параллельная работа остаётся управляемой</td><td>Агенты начнут ждать или расходиться в предположениях</td></tr>
+        </tbody>
+      </table>
+      <p>Четвёртый вопрос — про safety net. Не нужны сложный CI и полная система quality gates; хватит минимума: понять, что результат одной роли не сломал результат другой. Без него multi-agent — как бригада ремонтников без рулетки: шума много, а результат потом перемеряют вручную.</p>
+      <p>Пятый вопрос новички особенно любят забывать. Идеально разделённая работа бесполезна, если вам некогда прочитать промежуточные результаты и вовремя сказать: «Стоп, сначала замораживаем API-контракт». Multi-agent без human bandwidth — отложенная путаница.</p>
+    </section>
+
+    <section>
+      <h2>3. Когда параллельность честно окупается</h2>
+      <p>Если fitness check пройден, обычно сразу видна и причина: работа реально бьётся на независимые куски, а не просто красиво переименована в несколько ролей.</p>
+      <p>Хороший пример из Commerce OS — условный issue COM-512, доработка потока заказов. API-контракт зафиксирован, backend и frontend разведены по каталогам, тесты живут отдельно. Параллелятся три потока: серверный код, интерфейс, тестовое покрытие.</p>
+      <pre><code># Fitness check — COM-512
+Independent workstreams? yes
+Ownership separable? yes
+Safety net available? yes
+Shared state low? yes
+Verdict: multi-agent is justified</code></pre>
+      <p>Здесь важны не сами слова, а смысл. Backend owner сидит только в <code>src/api/orders/*</code>, UI owner — только в клиентской части заказов, тестовая роль трогает отдельные tests и не лезет в production-код. Вы не просите троих «помочь с фичей» — вы даёте каждому свой кусок территории.</p>
+      <p>Вторая честная ситуация для multi-agent — параллельная проверка конкурирующих гипотез. Например, в Commerce OS медленно открывается экран метрик. Одна гипотеза: дело в SQL-запросе. Другая: в повторных вызовах внешнего клиента. Два read-only investigation-потока собирают evidence, каждый по своей гипотезе, а человек решает, чья убедительнее.</p>
+      <p>Третья понятная зона — независимые read-only review-ракурсы. Если у вас уже готов diff, иногда оправдано параллельно попросить одного reviewer-а посмотреть на performance-риск, а другого — на test gaps. Ключевое слово снова <strong>read-only</strong>: как только оба начали «немножко подправлять», это уже не review, а гонка за ownership.</p>
+      <div class="callout">Multi-agent оправдан там, где отдельно отвечаешь на три вопроса: кто делает, что сдаёт на выходе, как это проверяется отдельно от остального.</div>
+    </section>
+
+    <section>
+      <h2>4. Один Claude — зрелое решение, а не слабость</h2>
+      <p>Правильный verdict часто звучит скучно: один Claude, один plan mode, одна аккуратная серия изменений — способ не платить coordination cost там, где параллельность декоративна. В инженерии скучное решение очень часто и есть профессиональное.</p>
+      <p>Самый очевидный пример — маленькая задача. COM-518, правка текста кнопки — verdict очевиден: single-agent.</p>
+      <p>Но маленький размер — не единственный критерий. Задача на 200–300 строк тоже плохо параллелится, если она строго последовательная. Один <code>PaymentService</code>: сначала воспроизвести баг, потом найти root cause, потом выбрать одно изменение в одном месте, потом проверить побочный эффект. Поток работы один. Multi-agent создаст два конкурирующих diff’а в одном service-классе.</p>
+      <p>Ещё один стоп-сигнал — неясный scope. Если вы сами пока не можете сформулировать, где проходит граница задачи, запускать роли рано. Частая ошибка новичков: непонятный issue пытаются разбить об стену из агентов. Не понимаете bug — начните с reproduction, plan mode, пакета доказательств и одного investigator-а. Иначе получите несколько уверенных, но противоречивых объяснений одной проблемы.</p>
+      <p>Особенно опасно запускать multi-agent как способ «коллективно подумать» вместо нормального task spec. Это похоже на ситуацию, когда человек не знает, куда ехать, и поэтому открывает сразу три навигатора. Голосов больше — маршрут понятнее не станет.</p>
+    </section>
+
+    <section>
+      <h2>5. Shared state и пустой safety net душат параллельность</h2>
+      <p>Красивые схемы чаще всего ломают две вещи: общий изменяемый контекст и отсутствие внятной проверки. Shared state и отсутствие tests — не нюансы, а полноценные антикритерии.</p>
+      <p><strong>Shared state</strong> — ситуация, где роли хоть и названы по-разному, но реально сидят на одной изменяемой поверхности. Самый частый вариант — один файл или модуль. Чуть менее очевидный — общий контракт: два агента правят разные части проекта, но обе зависят от одного ещё не зафиксированного API. На бумаге ownership разделён, а гипотеза одной роли мгновенно меняет входные данные для другой.</p>
+      <p>Представьте, что вы хотите вынести <code>OrderRefundService</code> из большого <code>OrderService</code>, но characterization tests ещё нет и неясно, какие методы — публичный контракт. Формально: «Один рефакторит, второй пишет тесты». На практике второй пишет тесты на поверхность, которую первый прямо сейчас меняет. Не независимые потоки, а два человека на одной лестнице.</p>
+      <p>Без safety net проблема усиливается вдвойне: два результата уже не сравнить. Оба убедительны, оба со сводками, но какой сломал поведение — зацепиться не за что, кроме ощущения. Multi-agent лишь поднимает скорость производства уверенно оформленных ошибок.</p>
+      <div class="callout">Shared state высокий, проверка слабая — сначала не агенты, а изоляция или более сильный verification.</div>
+    </section>
+
+    <section>
+      <h2>6. Fitness check как короткий артефакт</h2>
+      <p>Чтобы не принимать такие решения на эмоциях, полезно превратить их в короткий инженерный артефакт — не новый документ рядом с Parallelism Decision, а его короткую форму для Workflow Kit.</p>
+      <p>Удобно держать маленький шаблон, например <code>workflow-kit/snippets/multi-agent-decision-template.md</code>:</p>
+      <pre><code>task: COM-512
+size: large
+workstreams_independent: yes # backend, UI и tests разведены
+ownership_split_by: modules
+tests_available: unit
+shared_state_risk: low
+verdict: multi-agent</code></pre>
+      <p>Этот шаблон хорош тем, что заставляет сформулировать решение коротко и по делу.</p>
+      <p>Для задачи, где multi-agent не оправдан, заполнение будет ещё короче, и это нормально:</p>
+      <pre><code>task: COM-518
+size: small
+workstreams_independent: no
+ownership_split_by: none
+tests_available: n/a
+shared_state_risk: low
+verdict: single-agent</code></pre>
+      <p>Эта запись не конкурирует с Parallelism Decision: нужен полный reasoning — оставляйте record, verdict очевиден — хватит shorthand.</p>
+      <p>На практике шаблон можно хранить не только отдельным файлом: для маленьких задач вставьте строки в <code>PLAN.md</code>, в заметку к issue или в описание PR. Смысл не в бюрократии — решение становится явным, и меньше соблазна через час сказать: «Давайте докинем ещё агента, раз начали».</p>
+      <p>Полезный эффект: если фиксировать такие решения регулярно, начнёте видеть повторяющиеся паттерны. Например, все задачи с <code>shared_state_risk: high</code> стабильно шли лучше в single-agent. Уже не интуиция, а инженерная практика.</p>
+    </section>
+
+    <section>
+      <h2>7. Цена координации, которую новички не видят</h2>
+      <p>Новички замечают только расход токенов — самый очевидный счётчик. Но coordination cost шире: multi-agent просит не только вычислений, но и внимания. Не готовы к этому — автоматизация не спасает, а быстрее производит хаос.</p>
+      <p>Особенно коварна цена переключения внимания. Один Claude в main session держит одну линию мысли. Три агента дают три линии, между ними надо постоянно прыгать. Через какое-то время ловишь себя на том, что уже не помнишь, какой output финальный, какой черновик и кто работал на старой версии assumptions. Это не проблема продукта, а естественная цена параллелизма.</p>
+      <p>Есть ещё эффект <strong>ложного консенсуса</strong>. Если дать всем ролям слабый task spec, два агента независимо повторят одну неверную идею. Снаружи это выглядит убедительно: «Смотри, оба пришли к одному выводу» — но оба читали один плохой input: не подтверждают друг друга, а одинаково ошиблись.</p>
+      <table>
+        <thead><tr><th>Что съедает coordination cost</th><th>Как это ощущается на практике</th></tr></thead>
+        <tbody>
+          <tr><td>Промежуточные решения</td><td>Нужно останавливаться и подтверждать следующий шаг</td></tr>
+          <tr><td>Сверка assumptions</td><td>Разные роли могут жить на разных версиях договорённостей</td></tr>
+          <tr><td>Сравнение findings</td><td>Вы тратите время не на код, а на сопоставление двух сводок</td></tr>
+          <tr><td>Интеграция результатов</td><td>Даже хорошие результаты ещё нужно аккуратно свести вместе</td></tr>
+          <tr><td>Ошибки в ownership</td><td>Один неосознанно заходит на территорию другого</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Если у вас нет времени прочитать три промежуточных отчёта, у вас нет времени на multi-agent.</div>
+      <p>Красивым названием роли эту стоимость не отменить.</p>
+    </section>
+
+    <section>
+      <h2>8. Как записать профессиональный verdict</h2>
+      <p>Полезно уметь писать короткий verdict без чувства вины. Не «мы не осилили multi-agent», а «multi-agent здесь не нужен». Это всё тот же первый артефакт — в <code>PLAN.md</code>, issue note или PR description.</p>
+      <p>Для single-agent решения хватит нескольких строк:</p>
+      <pre><code>## Решение по параллелизму
+Task: COM-518
+Verdict: single-agent
+Reason: small sequential change in one file
+Rejected: subagent, worktree, multi-agent</code></pre>
+      <p>Для задачи, где multi-agent действительно оправдан, запись может быть ненамного длиннее:</p>
+      <pre><code>## Решение по параллелизму
+Task: COM-512
+Verdict: multi-agent
+Split: backend/orders, frontend/orders, tests/orders
+Human checkpoint: before merge</code></pre>
+      <p>В обеих версиях есть объяснение, а во второй — обязательный human checkpoint: multi-agent не снимает с человека финальное решение, лишь меняет форму его подготовки.</p>
+      <p>Дальше появляется следующая развилка. Verdict multi-agent ещё не значит целую team-схему. Иногда хватает одного investigator-а или reviewer-а. А иногда задача уже требует lead, handoff и общей task list.</p>
+      <p>Научитесь писать такой verdict за тридцать секунд — и multi-agent перестанет быть фейерверком. Он станет обычным рабочим инструментом, который включают, только когда он окупается. Один Claude, fitness check, короткая запись решения — вот база, на которой параллельность из красивой иллюзии становится инженерным выбором.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Три Claude не работают втрое сильнее автоматически.</li>
+        <li>Чем больше агентов, тем строже ownership, verification и human checkpoints.</li>
+        <li>Пять вопросов: независимые потоки, разделяемый ownership, отдельная проверка, safety net, human bandwidth.</li>
+        <li>Если хотя бы один ответ «нет», оставайтесь в single-agent или сначала усильте safety net.</li>
+        <li>Multi-agent окупается на независимых workstreams, конкурирующих гипотезах и read-only review-ракурсах.</li>
+        <li>Один Claude — зрелое решение для маленьких, последовательных и неясных задач.</li>
+        <li>Shared state и отсутствие tests — антикритерии, а не мелочи.</li>
+        <li>Fitness check — короткий артефакт: task, size, independent workstreams, ownership, tests, shared_state_risk, verdict.</li>
+        <li>Coordination cost включает внимание, assumptions, сравнение findings, интеграцию и ownership-ошибки.</li>
+        <li>Нет времени читать три отчёта — нет времени на multi-agent.</li>
+        <li>Verdict multi-agent ещё не значит full team; иногда хватает investigator или reviewer.</li>
+        <li>Хороший verdict короткий, объяснимый и содержит human checkpoint.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> прогнать три задачи через fitness check и записать профессиональный verdict — single-agent или multi-agent — без «ощущения, что так моднее».</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>MULTI_AGENT_FITNESS.md</code>. Скопируйте короткий шаблон из лекции: task, size, workstreams_independent, ownership_split_by, tests_available, shared_state_risk, verdict.</li>
+        <li>Заполните fitness check для трёх задач: правка текста кнопки; COM-512 с backend, frontend и tests; рефакторинг <code>OrderRefundService</code> без characterization tests и с общим <code>OrderService</code>.</li>
+        <li>Для каждой задачи ответьте на пять вопросов: независимые потоки, ownership, отдельная проверка, safety net, human bandwidth. Запишите, какой ответ блокирует multi-agent.</li>
+        <li>Для задач с verdict multi-agent добавьте split по территориям и human checkpoint. Для single-agent — краткую причину и отклонённые варианты.</li>
+        <li>Проверьте, что shared state и отсутствие tests не замаскированы красивыми названиями ролей. Если Claude Code недоступен, выполните fitness check вручную по тем же критериям.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните fitness check вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>MULTI_AGENT_FITNESS.md</code> есть три заполненные записи.</li>
+        <li>Для маленькой задачи verdict single-agent.</li>
+        <li>Для COM-512 указаны независимые территории и human checkpoint.</li>
+        <li>Для рефакторинга без tests отмечен shared state и необходимость safety net.</li>
+        <li>В каждой записи есть причина verdict и отклонённые варианты.</li>
+        <li>Нет выдуманных гарантий и реальных опасных действий.</li>
+        <li>Если Claude Code недоступен, решения и проверка выполнены вручную.</li>
+      </ul>
+    </section>
+
+    <footer>15 уровень · лекция 2. Сначала fitness check, потом агенты: multi-agent должен окупаться, а не выглядеть эффектно. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level15.lecture02" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
