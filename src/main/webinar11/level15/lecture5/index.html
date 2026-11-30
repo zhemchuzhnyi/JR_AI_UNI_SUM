@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Делегирование и границы ответственности: оси деления работы, delegation brief, stop condition, handoff, merge order и agent pipeline для Commerce OS.">
+  <title>Claude Code — 15 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a> <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a></nav>
+    <header>
+      <div class="eyebrow">Delegation</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">15 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      Параллельный workflow ломается не на «слабом» агенте, а на размытых границах. Нужны одна ось деления, delegation brief, проверяемая stop condition, handoff и порядок интеграции до старта.
+    </div>
+
+    <section>
+      <h2>1. Параллельный workflow ломается на размытых границах</h2>
+      <p>Параллельный workflow чаще всего ломается на размытых границах, и сама схема ролей ещё ничего не спасает. Пока у ролей нет scope, forbidden zones, stop condition и handoff, pattern остаётся диаграммой.</p>
+      <p>Когда люди впервые пробуют несколько агентов, ошибка почти всегда одна и та же: они разделяют не задачу, а надежду. В голове звучит «один пусть делает backend, второй frontend, третий проверяет». Это не инженерный дизайн, а пожелание Вселенной. Claude работает там, где границы заданы файлами, контрактами и артефактами, а не настроением.</p>
+      <p>Бытовая аналогия: сказали троим «ну вы тут покрасьте нормально» — один покрасит стены, второй заодно тронет потолок, третий принесёт мнение о палитре. В коде то же самое, только вместо потолка страдает <code>OrderService.java</code>, а вместо запаха краски остаётся merge conflict.</p>
+      <p>Проблема параллельной работы редко в том, что агент «недостаточно умный». Гораздо чаще дело в слишком широкой постановке.</p>
+      <table>
+        <thead><tr><th>Размытая постановка</th><th>Что обычно происходит</th><th>Рабочая постановка</th></tr></thead>
+        <tbody>
+          <tr><td>«Агент 1 делает backend»</td><td>Тронет API, utils, тесты, а иногда и конфиг «заодно»</td><td>«Меняет только <code>src/api/orders/*</code>, публичный контракт не трогает»</td></tr>
+          <tr><td>«Агент 2 делает frontend»</td><td>Полезет в общий ui-kit, потому что «так удобнее»</td><td>«Меняет только <code>src/web/orders/*</code>, не редактирует общие компоненты»</td></tr>
+          <tr><td>«Агент 3 проверяет»</td><td>Вернёт мнение, а не проверяемый результат</td><td>«Читает diff, запускает smoke-check, возвращает findings с evidence»</td></tr>
+        </tbody>
+      </table>
+      <p>В хорошей параллельной работе вы заранее отвечаете на три вопроса: кто владеет какой областью изменений, по какому сигналу роль останавливается и какой артефакт передаёт дальше. Оставили хоть один в режиме «по ходу разберёмся» — конфликт уже записан в календарь.</p>
+      <div class="callout">Parallel workflow начинается не с запуска второго агента, а с границ. Сначала карта. Потом двигатели.</div>
+    </section>
+
+    <section>
+      <h2>2. По какой оси резать работу</h2>
+      <p>Когда вы слышите «разделить ownership», легко скатиться в грубое «backend отдельно, frontend отдельно». Иногда хватает. Но чаще важнее спросить: по какой оси задача делится естественно. Иначе роли разные только на бумаге, а фактически толкаются локтями в одном месте.</p>
+      <table>
+        <thead><tr><th>Ось разделения</th><th>Когда полезна</th><th>Пример</th></tr></thead>
+        <tbody>
+          <tr><td>Файлы</td><td>Маленькая точечная задача</td><td>Один агент меняет только <code>OrderRefundService.java</code></td></tr>
+          <tr><td>Каталоги</td><td>Изолированные куски проекта</td><td><code>src/api/orders/*</code> отдельно от <code>src/web/orders/*</code></td></tr>
+          <tr><td>Модули</td><td>Бизнес-области уже разделены архитектурой</td><td>orders, support, dashboard</td></tr>
+          <tr><td>Слои</td><td>Есть стабильный контракт между UI и API</td><td>backend-слой отдельно от frontend-слоя</td></tr>
+          <tr><td>Пользовательские сценарии</td><td>Задача режется по flow, а не по слоям</td><td>«фильтр заказов» отдельно от «экспорт CSV»</td></tr>
+          <tr><td>Артефакты</td><td>Нужны разные типы результата</td><td>один делает <code>PLAN.md</code>, другой — diff, третий — review notes</td></tr>
+          <tr><td>Риск-зоны</td><td>Важно изолировать опасные части</td><td><code>payments/</code>, <code>migrations/</code>, <code>auth/</code> как отдельные зоны внимания</td></tr>
+        </tbody>
+      </table>
+      <p>Ключевая идея: <strong>ось должна быть одна главная</strong>. Факторов в жизни всегда несколько, но базовая логика деления обязана читаться. Режете одновременно по слоям, по сценариям и по папкам, не назвав главного, — получите не делегирование, а квест на внимательность.</p>
+      <p>Пример: в Commerce OS нужно добавить фильтр по статусу возврата на страницу заказов. Главная ось — слой плюс каталог: backend-исполнителю <code>src/api/orders/*</code>, frontend-исполнителю <code>src/web/orders/*</code>. А переработать один legacy-класс рядом с платежами по слоям делить бессмысленно: один owner, одна сессия, максимум — отдельный reviewer.</p>
+      <div class="callout">Один owner на файл или модуль, если возможно. Двое на одном классе, DTO или util — это инвестиция в конфликт.</div>
+    </section>
+
+    <section>
+      <h2>3. Delegation brief короче, чем кажется</h2>
+      <p>После verdict о параллельности и схемы ролей появляется третий слой — <strong>delegation brief</strong>: кто, где, до какого сигнала и что возвращает дальше.</p>
+      <p>У новичков два режима: «слишком мало» («сделай backend») и «слишком много» (полторы страницы, где полезное утонуло в проекте). Хороший бриф посередине — короткая инженерная записка, которую роль либо принимает, либо сразу возвращает на уточнение.</p>
+      <p>Пять обязательных частей:</p>
+      <table>
+        <thead><tr><th>Поле</th><th>Зачем нужно</th><th>Пример</th></tr></thead>
+        <tbody>
+          <tr><td>Scope</td><td>Где именно можно работать</td><td><code>src/api/orders/*</code></td></tr>
+          <tr><td>Preserve</td><td>Что нельзя сломать</td><td>публичный API, контракт ответа</td></tr>
+          <tr><td>Don't touch</td><td>Запретные зоны</td><td><code>migrations/</code>, UI, shared utils</td></tr>
+          <tr><td>Stop when</td><td>Условие остановки</td><td>тесты зелёные, diff не вырос</td></tr>
+          <tr><td>Return</td><td>Что передать дальше</td><td>список файлов, вывод тестов, риски</td></tr>
+        </tbody>
+      </table>
+      <p>Плохой бриф короткий, но бесполезный:</p>
+      <pre><code># Плохо
+Агент 1 делает backend.
+Агент 2 делает frontend.
+Агент 3 проверяет.</code></pre>
+      <p>Такой бриф не говорит ничего. Где backend? Что нельзя трогать? Когда работа закончена? Что вернёт reviewer? Ответ один: «да как-нибудь». А «как-нибудь» в multi-agent работе переводится как «дорого и неприятно».</p>
+      <p>Нормальный вариант для backend owner:</p>
+      <pre><code># Backend owner
+Scope: src/api/orders/*
+Preserve: публичный API из api/orders/openapi.yaml
+Add: 1 integration test в tests/api/orders/
+Don't touch: UI, shared utils, migrations/
+Stop when: тесты проходят, diff &lt;= 200 LOC
+Return: changed files + test output + risk note</code></pre>
+      <p>Исполнитель знает, куда можно, а куда нельзя. Reviewer знает, по чему проверять. Вы знаете, что читать в handoff.</p>
+      <p>Особенно полезна строка Don't touch. Выглядит сурово — экономит массу времени. У Claude, как у людей, есть склонность «ну раз уж я здесь, давайте ещё немножко улучшу». Так в PR на 120 строк внезапно приезжают правки <code>DateUtils</code> и переименование половины полей формы. Не запретили лишнее явно — разрешили его молча.</p>
+    </section>
+
+    <section>
+      <h2>4. Исследование, реализация и проверка — разные роли</h2>
+      <p>Когда задача только что исследована, возникает соблазн сразу дать тому же агенту писать код: «он же уже прочитал файлы, пусть и меняет». Но read-only исследование и write-работа — разные режимы мышления. В первом вы собираете evidence, во втором принимаете решения, меняющие проект. Смешаете без контроля — проскочите путь от «нашёл причину» к «заодно всё поправил».</p>
+      <p>Для этого в Workflow Kit существует формальный контракт передачи. Не «я устно рассказал», а короткий handoff, который проверяется глазами. Кусок из <code>AGENT_HANDOFF_CONTRACT.md</code>:</p>
+      <pre><code>## Передача
+Input: PLAN.md + affected files list
+Allowed scope: src/web/orders/*
+Forbidden: src/api/**, migrations/**
+Stop condition: фильтр работает локально
+Output: diff + screenshot + changed files
+Evidence: smoke result + file refs</code></pre>
+      <p>Такой формат кажется сухим только до первого конфликта. После него он выглядит как очень добрая и заботливая вещь.</p>
+      <p>Полезно по умолчанию разделять роли и по характеру доступа:</p>
+      <ul>
+        <li>исследователь читает и собирает evidence;</li>
+        <li>исполнитель меняет код в узкой зоне;</li>
+        <li>reviewer работает на свежем контексте и ничего не редактирует;</li>
+        <li>tester запускает тесты и при необходимости меняет тестовые файлы, но не production-код.</li>
+      </ul>
+      <p>Как только reviewer начинает «немного подправлять» код, он превращается во второго исполнителя — а это другой тип риска. С явным разделением вам потом не надо гадать, откуда в diff изменения и кто тронул лишний файл.</p>
+    </section>
+
+    <section>
+      <h2>5. Условие остановки важнее энтузиазма</h2>
+      <p>Одна из самых недооценённых частей брифа — <strong>stop condition</strong>. Нет её — агент остановится по внутреннему чувству прекрасного. А оно у AI щедрое: он не знает, что вам нужен маленький PR на сегодня, а не «ещё чуть-чуть улучшить архитектуру».</p>
+      <p>Условие остановки должно быть либо проверяемым машиной, либо очень конкретным для человека. Не «когда всё готово», а «когда локально проходит такой-то тест и изменения не вышли за approved scope». Не «когда UI выглядит нормально», а «когда фильтр виден на странице, отправляет параметр в запрос и smoke-check проходит».</p>
+      <table>
+        <thead><tr><th>Формулировка</th><th>Что с ней не так</th><th>Рабочий вариант</th></tr></thead>
+        <tbody>
+          <tr><td>«Остановись, когда будет готово»</td><td>никто не знает, что такое «готово»</td><td>«остановись после зелёного smoke-check и diff summary»</td></tr>
+          <tr><td>«Верни результат»</td><td>результат может быть чем угодно</td><td>«верни список файлов, вывод тестов и risk note»</td></tr>
+          <tr><td>«Проверь изменения»</td><td>review без evidence превращается в мнение</td><td>«верни findings с file refs и severity»</td></tr>
+        </tbody>
+      </table>
+      <p>Пример в YAML-стиле:</p>
+      <pre><code>stop_when:
+  - "gradle test --tests OrdersFilterIT green"
+  - "changed files only in src/api/orders/* and tests/api/orders/*"
+return:
+  - "git diff summary"
+  - "test output"
+  - "risk note"</code></pre>
+      <p>Такой brief читается и человеком, и Claude — и его легко оспорить до старта: видите, что <code>diff &lt;= 200 LOC</code> для задачи нереалистичен, меняете ожидание заранее, а не в конце на эмоциях.</p>
+      <div class="callout">Evidence — не украшение. Нет списка файлов, вывода тестов и risk note — проверять нечего, остаётся только вера.</div>
+    </section>
+
+    <section>
+      <h2>6. Порядок интеграции придумывают до старта</h2>
+      <p>Когда несколько ролей действительно работают параллельно, встаёт вопрос: в каком порядке их результаты соединятся. Многие считают, что merge order придумается потом. «Потом» обычно значит «когда два агента уже поменяли один контракт и смотрят на вас как на виновника».</p>
+      <p>Порядок не обязан быть сложным, но обязан быть назван заранее. Для фильтра заказов в Commerce OS:</p>
+      <table>
+        <thead><tr><th>Порядок</th><th>Роль</th><th>Что отдаёт</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Planner</td><td><code>PLAN.md</code> + frozen API contract</td></tr>
+          <tr><td>2</td><td>Backend owner</td><td>diff + integration test output</td></tr>
+          <tr><td>3</td><td>Frontend owner</td><td>diff + screenshot/smoke result</td></tr>
+          <tr><td>4</td><td>Verifier</td><td><code>REVIEW.md</code> с findings</td></tr>
+          <tr><td>5</td><td>Human</td><td>решение о merge</td></tr>
+        </tbody>
+      </table>
+      <p>Frontend идёт после backend не потому, что «так всегда надо», а потому, что UI зависит от контракта ответа. Пока контракт плавает, frontend-исполнитель стреляет по движущейся мишени. Иногда допустимо, но чаще — лишний риск.</p>
+      <p>Бывает и обратная ситуация: два исполнителя кажутся независимыми, а у них общий <code>OrderFilterDto</code>. Если оба меняют его одновременно, настоящей параллельности нет. Либо сначала заморозить контракт, либо честно сериализовать работу. Хуже — делать вид, что работа параллельная, хотя вы просто отложили конфликт на полчаса.</p>
+      <div class="callout">Не можете в двух-трёх строках описать порядок передачи результатов — задача ещё не готова к параллельному исполнению.</div>
+    </section>
+
+    <section>
+      <h2>7. Agent pipeline для Commerce OS: один артефакт</h2>
+      <p>Соберём всё на сценарии: добавить фильтр по статусу возврата на страницу заказов в админке. Крупная задача — в одной сессии не хочется, но не настолько хаотичная, чтобы звать целую agent team. Хороший кандидат на чёткий pipeline.</p>
+      <pre><code>[Planner / plan mode]
+ artifact: PLAN.md + API contract
+ ↓
+[Backend owner / subagent]
+ scope: src/api/orders/* + tests/api/orders/*
+ output: diff + test output
+ ↓
+[Frontend owner / fresh session]
+ scope: src/web/orders/*
+ output: diff + screenshot + smoke result
+ ↓
+[Verifier / reviewer agent]
+ read-only, checks diff bundle + tests
+ output: REVIEW.md
+ ↓
+[Human]
+ merge decision</code></pre>
+      <p>Если pipeline рисуется коротко — ownership достаточно ясен. Если вместо схемы получается полстраницы уточнений и стрелок «возможно» — вы либо рано полезли в параллельность, либо задачу ещё не дорезали.</p>
+      <p>Пример handoff от backend owner к frontend owner:</p>
+      <pre><code>Input: PLAN.md + updated API response example
+Frontend assumes: контракт ответа заморожен
+Forbidden: backend edits, shared utils
+Stop when: фильтр виден и отправляет параметр
+Return: screenshot + changed files + smoke result</code></pre>
+      <p>Эта маленькая записка снимает много конфликтов. Frontend получает не «ну backend уже вроде что-то сделал», а конкретный вход и конкретные границы. Знает, что API-контракт не поплывёт под ногами. Знает, чего не трогать. Знает, какой результат вернуть дальше verifier-у.</p>
+      <p>Практический смысл: не выучить термин delegation design, а перестать запускать параллельную работу в режиме «надеюсь, агенты сами договорятся». Договориться сами они не должны. Это ваша работа как разработчика.</p>
+      <p>Соберите четыре вещи вместе — названную границу, короткий проверяемый brief, конкретное условие остановки и заранее продуманный порядок передачи — и параллельная работа перестанет быть генератором merge conflict'ов. Конфликт либо исключён разделением ownership, либо честно превращён в последовательный шаг.</p>
+      <p>Дальше важны не новые названия ролей, а рабочая дисциплина: где вы держите status потоков — в agent view, task list или issue note, — как ставите checkpoints, в каком порядке сводите результаты и по каким метрикам понимаете, что pipeline не расползается.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Параллельный workflow ломается на размытых границах, а не на «слабом» агенте.</li>
+        <li>Разделяйте задачу, а не надежду: scope, forbidden zones, stop condition, handoff.</li>
+        <li>Выбирайте одну главную ось: файлы, каталоги, модули, слои, сценарии, артефакты или риск-зоны.</li>
+        <li>Один owner на файл или модуль, если возможно.</li>
+        <li>Delegation brief: Scope, Preserve, Don't touch, Stop when, Return.</li>
+        <li>Исследование, реализация и проверка — разные роли и разные режимы доступа.</li>
+        <li>Stop condition должна быть проверяемой, а evidence — конкретным.</li>
+        <li>Порядок интеграции и merge order придумывают до старта.</li>
+        <li>Если не можете описать порядок передачи в двух-трёх строках, задача не готова к параллельности.</li>
+        <li>Pipeline diagram фиксирует границы, handoff и human checkpoint.</li>
+        <li>Договориться агенты сами не должны — это работа разработчика.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> спроектировать делегирование для задачи с двумя write-зонами: границы, briefs, stop conditions, handoff и порядок интеграции.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>DELEGATION.md</code>. Возьмите задачу «добавить фильтр по статусу возврата на страницу заказов» или аналогичную учебную задачу с backend, frontend и проверкой.</li>
+        <li>Назовите главную ось деления и write-зоны. Убедитесь, что ни один файл или DTO не имеет двух owners.</li>
+        <li>Напишите delegation brief для backend owner, frontend owner и verifier. Для каждого укажите Scope, Preserve, Don't touch, Stop when, Return.</li>
+        <li>Добавьте handoff-контракты: вход, allowed scope, forbidden, stop condition, output, evidence. Опишите порядок интеграции и точку human checkpoint.</li>
+        <li>Нарисуйте pipeline diagram и проверьте failure path: что вернёт роль при <code>BLOCKED</code>, как вы сохраните готовые artifacts и где остановите ожидание. Fallback — выполнить схему вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните схему и проверку вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>DELEGATION.md</code> названа главная ось деления и write-зоны.</li>
+        <li>У backend, frontend и verifier есть полные briefs.</li>
+        <li>Ни один файл/DTO не принадлежит двум write-owners.</li>
+        <li>Stop conditions проверяемые, а Return содержит evidence.</li>
+        <li>Handoff и порядок интеграции описаны до старта.</li>
+        <li>Есть human checkpoint и failure path.</li>
+        <li>Нет реальных секретов и опасных действий.</li>
+        <li>Если Claude Code недоступен, схема и проверка выполнены вручную.</li>
+      </ul>
+    </section>
+
+    <footer>15 уровень · лекция 5. Сначала границы, потом двигатели: scope, brief, stop condition и порядок передачи. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level15.lecture05" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

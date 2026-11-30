@@ -8,6 +8,7 @@
 - [Лекция 2 — Multi-agent: правила и антикритерии](lecture2/index.html)
 - [Лекция 3 — Agent teams: возможности и ограничения](lecture3/index.html)
 - [Лекция 4 — Orchestration patterns и соседние понятия](lecture4/index.html)
+- [Лекция 5 — Делегирование и границы ответственности](lecture5/index.html)
 
 ## Практика вебинара
 
