@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Orchestration patterns: planner/executor/verifier, researcher/implementer/reviewer, architect/coder/tester, hypothesis A/B, роли без агентов, termination model и pipeline diagram.">
+  <title>Claude Code — 15 уровень, лекция 4</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture3/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Orchestration patterns</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">15 уровень · лекция 4</div>
+    </header>
+
+    <div class="lead">
+      Паттерн оркестрации — это схема ролей, артефактов и проверок, а не набор агентов. Хороший паттерн переживает смену версии Claude Code: меняется кнопка, остаются роль → артефакт → проверка.
+    </div>
+
+    <section>
+      <h2>1. Паттерн оркестрации — это схема, не три агента</h2>
+      <p>После разговоров про agent team легко зацепиться именно за оболочку: team lead, несколько subagent-ов, стрелочки, всё блестит. Но жить потом приходится не с оболочкой, а со схемой. <strong>Паттерн оркестрации</strong> — это схема разделения работы по ролям, артефактам и проверяемым границам: кто что делает, что отдаёт на выходе, как следующий понимает, что ему передали рабочий результат, а не фантазию.</p>
+      <p>Хороший паттерн живёт дольше конкретной версии Claude Code: сегодня роль исполняется через plan mode, завтра — через built-in subagent, послезавтра — через свежую сессию. Схема прежняя. Это и делает workflow устойчивым, а не привязанным к кнопке.</p>
+      <table>
+        <thead><tr><th>Паттерн</th><th>Когда особенно полезен</th><th>Первый артефакт</th><th>Типичная ошибка</th></tr></thead>
+        <tbody>
+          <tr><td>planner / executor / verifier</td><td>Задача уже понятна, но требует аккуратной реализации и проверки</td><td><code>PLAN.md</code></td><td>Пытаться объединить исполнителя и проверяющего в одну голову</td></tr>
+          <tr><td>researcher / implementer / reviewer</td><td>Сначала нужно разобраться в системе, а потом менять код</td><td><code>CODEBASE_NOTE.md</code></td><td>Перепрыгнуть через фазу исследования и чинить наугад</td></tr>
+          <tr><td>architect / coder / tester</td><td>Задача структурная: модуль, границы, контракт, новая зона ответственности</td><td><code>ARCHITECTURE_NOTE.md</code></td><td>Сразу писать код без фиксации границ</td></tr>
+          <tr><td>hypothesis A / hypothesis B / neutral verifier</td><td>Есть две конкурирующие гипотезы причины бага</td><td><code>HYPOTHESES.md</code></td><td>Оставить спор без независимой проверки</td></tr>
+        </tbody>
+      </table>
+      <p>Security reviewer, performance reviewer, test reviewer, architecture reviewer — это не новые паттерны, а разные фокусы роли reviewer. Один и тот же человек в разных очках, а не новый оркестр.</p>
+      <div class="callout">Если вы не можете назвать первый артефакт паттерна — паттерна у вас пока нет.</div>
+      <p>Есть надежда, что «ну они там как-нибудь договорятся». Надежда в инженерии греет душу, но плохо проходит код-ревью.</p>
+    </section>
+
+    <section>
+      <h2>2. Базовая тройка planner / executor / verifier</h2>
+      <p>Самый универсальный и приземлённый паттерн: кто-то продумывает ход и риски, кто-то делает изменение, кто-то независимо проверяет результат по diff и проверкам. Если нужен один паттерн «по умолчанию» для большинства нетривиальных задач — это обычно он.</p>
+      <p>Пример Commerce OS: в очереди возвратов refund-запросы идут в неверном порядке. Место боли найдено, область известна — задача не про исследование всего проекта, а про аккуратное изменение и верификацию.</p>
+      <p>Planner делает не код, а план:</p>
+      <pre><code># PLAN.md
+Цель: исправить сортировку refund-запросов в inbox.
+Файлы: support/RefundInboxService.java, support/RefundInboxServiceTest.java
+Риски: не менять API контроллера и SLA-логику.
+Проверка: ./gradlew test --tests "*RefundInbox*"</code></pre>
+      <p>Хороший planner не пишет «исправить баг красиво». Он очерчивает рамки, чтобы следующий не гадал, что трогать нельзя.</p>
+      <p>Executor реализует согласованный шаг. В простом случае это основная сессия Claude, в формальном — subagent с узкими правами записи. На выходе — не «готово», а конкретный diff и список изменённых файлов.</p>
+      <p>Verifier — не синоним слова review. Он превращает «я что-то изменил» в «это изменение либо прошло agreed checks, либо нет» — по плану, границам и проверкам, а не только по коду.</p>
+      <pre><code>Planner (plan mode)
+  → PLAN.md
+Executor (main session / subagent)
+  → diff + changed files
+Verifier (fresh session / reviewer)
+  → VERIFY.md
+Human decision</code></pre>
+      <p>Результат verifier-а тоже конкретный:</p>
+      <pre><code># VERIFY.md
+Статус: REWORK
+Причина: сортировка исправлена, но падает тест на archived refunds.
+Команда: ./gradlew test --tests "*RefundInbox*"
+Diff: только support/*</code></pre>
+      <p>Вместо «мне кажется, стало лучше» появляется инженерный язык: статус, причина, команда, область diff.</p>
+    </section>
+
+    <section>
+      <h2>3. researcher / implementer / reviewer</h2>
+      <p>Этот паттерн часто недооценивают, потому что он выглядит менее героически: первая роль здесь не «решает», а «разбирается». На деле самое ценное — вы не лезете чинить незнакомый код с лицом человека, который уже всё понял.</p>
+      <p>Пример: в Commerce OS странно ведут себя high-value refunds. Домен знаете, но не знаете точно, где смешались сортировка, SLA и ручное подтверждение. Запускать planner / executor / verifier на полном ходу рановато — план строился бы на слишком слабом понимании системы. Сначала researcher.</p>
+      <p>Его выход — не diff, а короткая карта фактов:</p>
+      <pre><code># CODEBASE_NOTE.md
+Маршрут: POST /api/orders/{id}/refund
+Ключевой сервис: RefundApplicationService
+Очередь inbox строит: RefundInboxQueryService
+Риск: SLA-логика смешана с приоритетом очереди</code></pre>
+      <p>Implementer работает спокойнее: у него входной артефакт с кодовыми опорами, а не только текст issue. Он может взять основную сессию Claude, plan mode перед редактированием или узкий subagent. Поведение остаётся локальным: не переисследовать половину проекта и не менять симптомы, не поняв причину.</p>
+      <p>Reviewer особенно полезен в виде fresh session. Implementer уже заражён своим контекстом: гипотезы, тупики, старые версии решения, логика «ну я же тут чуть-чуть поправил, это нормально». У fresh reviewer этого багажа нет.</p>
+      <p>Просить reviewer-а можно коротко и строго:</p>
+      <pre><code>Посмотрите только diff и CODEBASE_NOTE.md.
+Проверьте, не вышли ли изменения за согласованную область.
+Верните findings с привязкой к файлам и рискам.</code></pre>
+      <p>Reviewer не должен превращаться во второго researcher — иначе вы просто удвоите стоимость этапа исследования.</p>
+      <div class="callout">Planner / executor / verifier нужен, когда задача уже в целом понятна. Researcher / implementer / reviewer — когда понятность ещё надо заработать.</div>
+    </section>
+
+    <section>
+      <h2>4. architect / coder / tester: про границы ответственности</h2>
+      <p>Другой тип работы — структурная задача: в Commerce OS вынести экспорт заказов в отдельный модуль, чтобы контроллер перестал быть «швейцарским ножом на стероидах» и делегировал CSV-логику нормальному сервису. Проблема не в одном if, а в том, где проходит граница ответственности.</p>
+      <p>Architect фиксирует: что разделяем, что остаётся нетронутым, какой контракт нельзя сломать.</p>
+      <pre><code># ARCHITECTURE_NOTE.md
+Новый модуль: orders/export
+Граница: controller принимает запрос, CSV собирает ExportService
+Не трогаем: payments/, support/, публичный URL /api/orders/export
+Проверка: ручной экспорт и существующая команда сборки</code></pre>
+      <p>Этот кусок защищает coder-а от болезни «раз уж я здесь, давайте заодно улучшу соседний пакет». В структурных задачах scope creep растёт со скоростью грибов после дождя.</p>
+      <p>Coder работает в жёстком коридоре: не проектирует границы заново, а реализует зафиксированное решение. Роль не равна уровню seniority: те же вы, с тем же Claude, в одной задаче architect, в другой — coder.</p>
+      <p>Tester проверяет, что новая граница работает как ожидалось: экспорт доступен, контракт не сломан, соседние части не начали плакать в углу.</p>
+      <p>Паттерн полезен там, где задача звучит как «добавим новый модуль», «выделим adapter», «вынесем service», «разрежем ответственность». Если лечите баг на шесть строк — architect не нужен: это уже не orchestration, а заседание комитета по перестановке стула.</p>
+    </section>
+
+    <section>
+      <h2>5. Одна и та же роль не обязана быть агентом</h2>
+      <p>Orchestration pattern — это схема ролей и артефактов, а конкретную роль исполняет main session, fresh session, subagent или человек. Симметрия «одна роль = один агент» почти никогда не обязательна.</p>
+      <p>Желание дать каждой роли отдельного агента понятное: красиво, симметрично, на диаграмме загляденье. Но симметрия в workflow не всегда равна здравому смыслу. Иногда planner в plan mode полезнее и дешевле subagent-а, иногда роль должен закрыть человек.</p>
+      <div class="callout">Реализация роли выбирается по риску и сложности, а не по любви к архитектурной красоте.</div>
+      <table>
+        <thead><tr><th>Роль</th><th>Минимально достаточная реализация</th><th>Когда поднимать уровень</th></tr></thead>
+        <tbody>
+          <tr><td>planner</td><td>Основная сессия + plan mode</td><td>Если план большой, а main context нельзя засорять</td></tr>
+          <tr><td>researcher</td><td>Read-only subagent</td><td>Если нужно просмотреть много файлов и вернуть сжатые факты</td></tr>
+          <tr><td>executor</td><td>Основная сессия</td><td>Если появляются рискованные параллельные edits — нужен worktree</td></tr>
+          <tr><td>reviewer / verifier</td><td>Fresh session или read-only subagent</td><td>Если нужен независимый взгляд и формальный output contract</td></tr>
+          <tr><td>tester</td><td>Отдельная сессия или человек</td><td>Если проверка дорогая, чувствительная или неоднозначная</td></tr>
+        </tbody>
+      </table>
+      <p>Делать planner отдельным агентом «для единообразия» — плохая экономическая идея: вы платите coordination cost ради эстетики. Эстетика прекрасна, но merge conflict ей не остановишь.</p>
+      <p>Подход курса устойчив к смене версий: какие-то поверхности называются иначе, часть возможностей agent team недоступна, интерфейс agent view отличается. Важна не кнопка, а логика: <strong>роль → артефакт → проверка</strong>.</p>
+      <p>Вопрос для самопроверки: «Если убрать слово agent, останется ли роль осмысленной?» Да — вы проектируете workflow. Нет — вы проектируете интерфейс, а не инженерный процесс.</p>
+    </section>
+
+    <section>
+      <h2>6. Verifier держит всю схему на земле</h2>
+      <p>Самая недооценённая часть темы — <strong>termination model</strong>, условие остановки роли. Пока его нет, паттерн выглядит серьёзно, но работает как бесконечный мессенджер: один что-то сделал, другой прокомментировал, третий что-то почувствовал, а когда закончить — неизвестно.</p>
+      <p>Именно verifier чаще всего превращает расплывчатое «ну вроде готово» в машинно проверяемое условие.</p>
+      <table>
+        <thead><tr><th>Плохое условие</th><th>Хорошее условие</th></tr></thead>
+        <tbody>
+          <tr><td>«Проверь внимательно»</td><td><code>./gradlew test --tests "*RefundInbox*"</code> проходит без падений</td></tr>
+          <tr><td>«Когда покажется, что всё ок»</td><td><code>git diff --name-only</code> содержит только два согласованных файла</td></tr>
+          <tr><td>«Посмотри, нет ли проблем»</td><td>Публичный API не изменён, статус <code>VERIFIED</code> или <code>REWORK</code> обязателен</td></tr>
+        </tbody>
+      </table>
+      <p>Хороший verifier не говорит «я посмотрел» — он говорит: вот команда, вот область diff, вот вердикт.</p>
+      <pre><code>verifier_condition:
+  tests: ./gradlew test --tests "*RefundInbox*"
+  diff_scope: support/RefundInboxService.java, support/RefundInboxServiceTest.java
+  api_contract: unchanged
+  result: VERIFIED | REWORK</code></pre>
+      <p>Именно вокруг verifier формализуется finish line: executor меняет код, пока condition не выполнена, а как только выполнена — задача переходит в человеческое решение. Без описанной condition вы возвращаетесь в ручную диспетчеризацию: «ну что, теперь лучше?», «а теперь?», «а ещё раз посмотри». Утомляет человека, Claude и бюджет токенов.</p>
+      <p>Отдельно полезен situational pattern <strong>hypothesis A / hypothesis B / neutral verifier</strong>. Он хорош там, где две гипотезы причины бага спорят между собой: один доказывает версию A, второй — версию B, а neutral verifier смотрит на воспроизводимые признаки и решает, какая гипотеза выдерживает проверку. Без neutral verifier это философский кружок по интересам.</p>
+    </section>
+
+    <section>
+      <h2>7. Agent pipeline diagram — паттерн как артефакт</h2>
+      <p>После verdict о самой параллельности нужен второй артефакт: схема ролей, handoff-ов и точек проверки. Пока паттерн живёт в голове или в договорённости «ну ты сначала исследуй, потом я поправлю», он хрупок: один понял так, другой иначе, третий решил, что reviewer и verifier — разные вселенные. Поэтому его фиксируют как <strong>agent pipeline diagram</strong> — артефакт Workflow Kit.</p>
+      <p>Хороший pipeline diagram отвечает на три вопроса: какая роль идёт первой, какой артефакт отдаёт и кто на него опирается дальше.</p>
+      <pre><code># docs/pipelines/refund-inbox.md
+Pattern: planner / executor / verifier
+Planner: main session / plan mode -> PLAN.md
+Executor: subagent refund-fixer -> diff + changed files
+Verifier: fresh reviewer -> VERIFY.md
+Human: решение о merge</code></pre>
+      <pre><code>Planner
+  → PLAN.md
+Executor
+  → diff + tests
+Verifier
+  → VERIFY.md
+Human decision</code></pre>
+      <p>Смысл не в красоте стрелочек, а в том, что workflow становится командным артефактом, а не личной привычкой одного разработчика. Диаграмму удобно класть рядом с <code>AGENT_HANDOFF_CONTRACT.md</code>, чтобы каждый переход между ролями был подкреплён формальным handoff: вход, выход, проверка.</p>
+      <p>Оркестрация перестаёт быть «набором умных чатов» и становится частью инженерной системы. Проверяется это просто: возьмите паттерн и мысленно вычеркните слово «агент». Остались роль, артефакт и проверка — planner отдаёт <code>PLAN.md</code>, verifier возвращает вердикт по diff — значит, схема переживёт и смену версии Claude Code, и переезд роли из plan mode в subagent. Стрелочки вторичны. Первично то, что каждый переход подкреплён понятным входом, выходом и способом проверить, что дальше передали рабочий результат, а не надежду.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Паттерн оркестрации — схема ролей, артефактов и проверок, а не набор агентов.</li>
+        <li>Если не можете назвать первый артефакт паттерна — паттерна пока нет.</li>
+        <li>Базовая тройка: planner → <code>PLAN.md</code>, executor → diff, verifier → <code>VERIFY.md</code>.</li>
+        <li>researcher / implementer / reviewer нужен, когда понятность ещё надо заработать.</li>
+        <li>architect / coder / tester — для структурных задач и границ ответственности, не для бага на шесть строк.</li>
+        <li>Роль не обязана быть агентом: plan mode, main session, fresh session, subagent или человек.</li>
+        <li>Реализацию роли выбирают по риску и сложности, а не по симметрии.</li>
+        <li>Verifier держит схему на земле через termination model: tests, diff scope, contract, <code>VERIFIED</code>/<code>REWORK</code>.</li>
+        <li>hypothesis A / hypothesis B / neutral verifier — для конкурирующих гипотез.</li>
+        <li>Pipeline diagram фиксирует паттерн как командный артефакт.</li>
+        <li>Проверка: уберите слово agent — роль, артефакт и проверка должны остаться осмысленными.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> выбрать orchestration pattern под задачу и превратить его в pipeline diagram с артефактами и проверяемым finish line.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>PIPELINE.md</code>. Выберите одну задачу: сортировка refund inbox, неясные high-value refunds, вынос orders export в модуль или две конкурирующие гипотезы бага.</li>
+        <li>Выберите паттерн: planner/executor/verifier, researcher/implementer/reviewer, architect/coder/tester или hypothesis A/hypothesis B/neutral verifier. Запишите первый артефакт и отклонённые паттерны с причиной.</li>
+        <li>Для каждой роли укажите минимально достаточную реализацию: plan mode, main session, fresh session, subagent или человек. Не давайте всем ролям отдельного агента автоматически.</li>
+        <li>Зафиксируйте handoff: вход, выход и артефакт каждого перехода. Для verifier напишите termination model: команду проверки, diff scope, contract и <code>VERIFIED</code>/<code>REWORK</code>.</li>
+        <li>Нарисуйте текстовую pipeline diagram и добавьте human checkpoint. Проверьте: если убрать слово «agent», роли, артефакты и проверки остаются осмысленными. Fallback — выполнить схему вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните схему и проверку вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>PIPELINE.md</code> выбран паттерн и назван его первый артефакт.</li>
+        <li>У каждой роли есть вход, выход и способ проверки.</li>
+        <li>Реализации ролей выбраны по риску, а не для симметрии.</li>
+        <li>Verifier имеет машинно проверяемое условие остановки.</li>
+        <li>Есть human checkpoint перед merge или edits.</li>
+        <li>Отклонённые паттерны объяснены.</li>
+        <li>Нет реальных секретов и опасных действий.</li>
+        <li>Если Claude Code недоступен, схема и проверка выполнены вручную.</li>
+      </ul>
+    </section>
+
+    <footer>15 уровень · лекция 4. Схема важнее оболочки: роли, артефакты и проверяемый finish line переживают смену версий. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level15.lecture04" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

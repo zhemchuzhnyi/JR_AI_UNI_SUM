@@ -9,6 +9,7 @@
 - [Лекция 1 — Уровни параллельности до agent team](level15/lecture1/index.html)
 - [Лекция 2 — Multi-agent: правила и антикритерии](level15/lecture2/index.html)
 - [Лекция 3 — Agent teams: возможности и ограничения](level15/lecture3/index.html)
+- [Лекция 4 — Orchestration patterns и соседние понятия](level15/lecture4/index.html)
 
 Дополнительно:
 
@@ -22,5 +23,6 @@
 - Добавлена лекция 1 уровня 15: одна сессия по умолчанию, меню уровней параллельности, coordination cost, decision tree, plan mode vs subagent, worktree, status surface и parallelism decision record.
 - Добавлена лекция 2 уровня 15: fitness check из пяти вопросов, антикритерии shared state и safety net, цена координации и короткий verdict.
 - Добавлена лекция 3 уровня 15: agent team как координируемая группа изолированных контекстов, lead, handoff, human checkpoint, ограничения и схема в Workflow Kit.
+- Добавлена лекция 4 уровня 15: паттерны planner/executor/verifier, researcher/implementer/reviewer, architect/coder/tester, роли без обязательных агентов, termination model и pipeline diagram.
 - Добавлена отдельная практика вебинара 11: research-workflow с двумя независимыми коллекторами, join, provenance, partial coverage и сравнением с single-agent baseline.
 - Ссылка на презентацию вебинара добавлена.
