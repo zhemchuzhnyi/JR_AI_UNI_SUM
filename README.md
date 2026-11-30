@@ -18,7 +18,7 @@
 - **Вебинар 8** — уровень 12, лекции 1–5: tools и permissions, scoped skills/MCP/memory, context и worktree isolation, output contract, lifecycle и evaluation; практика file2md и 25 контрольных вопросов.
 - **Вебинар 9** — уровень 13, лекции 1–5: MCP как внешний слой, правило «сначала вручную», категории возможностей, конфиг MCP и четыре зоны риска; практика MCP-витрины и 25 контрольных вопросов.
 - **Вебинар 10** — уровень 14, лекции 1–5: tool capability preflight, шесть сценариев tool integration, hooks event/matcher/handler, лестница раскатки и debugging/recovery; практика «Три хука на три группы», 30 контрольных вопросов, презентация синхронизирована.
-- **Вебинар 11** — уровень 15, лекции 1–2: уровни параллельности от одной сессии до agent team, coordination cost, parallelism decision record, fitness check и антикритерии multi-agent; презентация добавлена.
+- **Вебинар 11** — уровень 15, лекции 1–3: уровни параллельности, coordination cost, parallelism decision record, fitness check, антикритерии multi-agent и agent teams с human checkpoint; презентация добавлена.
 
 ## Навигация
 
