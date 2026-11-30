@@ -229,9 +229,26 @@ Forbidden: backend edits, shared utils
 Stop when: фильтр виден и отправляет параметр
 Return: screenshot + changed files + smoke result</code></pre>
       <p>Эта маленькая записка снимает много конфликтов. Frontend получает не «ну backend уже вроде что-то сделал», а конкретный вход и конкретные границы. Знает, что API-контракт не поплывёт под ногами. Знает, чего не трогать. Знает, какой результат вернуть дальше verifier-у.</p>
+      <p>Для настоящего parallel pipeline нужны ещё две роли: <strong>merge owner</strong>, который собирает clean state из результатов, и <strong>integration verifier</strong>, который запускает общий contract и full test suite. Иначе локально зелёные ветки могут разойтись на стыке.</p>
       <p>Практический смысл: не выучить термин delegation design, а перестать запускать параллельную работу в режиме «надеюсь, агенты сами договорятся». Договориться сами они не должны. Это ваша работа как разработчика.</p>
       <p>Соберите четыре вещи вместе — названную границу, короткий проверяемый brief, конкретное условие остановки и заранее продуманный порядок передачи — и параллельная работа перестанет быть генератором merge conflict'ов. Конфликт либо исключён разделением ownership, либо честно превращён в последовательный шаг.</p>
       <p>Дальше важны не новые названия ролей, а рабочая дисциплина: где вы держите status потоков — в agent view, task list или issue note, — как ставите checkpoints, в каком порядке сводите результаты и по каким метрикам понимаете, что pipeline не расползается.</p>
+    </section>
+
+    <section>
+      <h2>8. Один worker упал: failure path</h2>
+      <p>Failure path проектируют заранее, иначе join бесконечно ждёт один поток или теряет уже готовую работу.</p>
+      <ul>
+        <li>по timeout сохраните готовые artifacts и остановите бесконечное ожидание;</li>
+        <li>для временной ошибки разрешите один bounded retry с backoff;</li>
+        <li>если ветка важна, выберите replacement worker или fallback source;</li>
+        <li>если coverage уже достаточно, сделайте partial join и отмените лишнюю ветку.</li>
+      </ul>
+      <pre><code>news-owner: VERIFIED 24 records
+company-owner: BLOCKED HTTP 429, retry-after 60s
+join: PARTIAL company claims are unverified</code></pre>
+      <p>Правила timeout → retry → replacement или partial join задают до старта. Пробел остаётся видимым в итоговом artifact.</p>
+      <p>Один предохранитель уже встроен: когда в сессии работают 20 subagents, следующий Claude Code не запустит, и повторять попытку автоматически не станет. Это защита от лавины, а не замена вашему failure path.</p>
     </section>
 
     <section>
@@ -248,6 +265,8 @@ Return: screenshot + changed files + smoke result</code></pre>
         <li>Если не можете описать порядок передачи в двух-трёх строках, задача не готова к параллельности.</li>
         <li>Pipeline diagram фиксирует границы, handoff и human checkpoint.</li>
         <li>Договориться агенты сами не должны — это работа разработчика.</li>
+        <li>Failure path: timeout, bounded retry, replacement или partial join; пробел остаётся видимым.</li>
+        <li>Merge owner и integration verifier проверяют стык, а не только локально зелёные ветки.</li>
       </ul>
     </section>
 

@@ -197,6 +197,20 @@ finish: human decides next executor</code></pre>
     </section>
 
     <section>
+      <h2>9. Практические ограничения agent team</h2>
+      <p>Модель важнее интерфейса, но у текущих agent team есть конкретные ограничения, которые лучше знать до запуска:</p>
+      <ul>
+        <li>agent team экспериментальны и по умолчанию выключены: <code>CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1</code>;</li>
+        <li>автоматической worktree-изоляции между teammates нет — разделите файлы до старта;</li>
+        <li>teammates стартуют в permission mode lead (кроме <code>dontAsk</code>);</li>
+        <li>shared task list есть, только если у сессии включены Task tools (<code>CLAUDE_CODE_ENABLE_TODO_TOOLS=1</code>); иначе координация идёт только через mailbox;</li>
+        <li>task status может запаздывать — проверяйте artifact или сообщение;</li>
+        <li><code>/resume</code> не восстанавливает in-process teammates.</li>
+      </ul>
+      <p>Стоимость растёт с числом активных teammates. Начните с маленькой команды, а риск и merge оставьте checkpoint человека.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Agent team — координируемая группа изолированных контекстов, а не коллективный разум.</li>
@@ -209,6 +223,7 @@ finish: human decides next executor</code></pre>
         <li>Опасные обещания: «сама построит проект», «без review», «сама сольёт конфликты», «для любой задачи», «чем больше, тем быстрее».</li>
         <li>Схема в Workflow Kit: human owner → lead → read-only scans → handoff → human decide.</li>
         <li>Agent team — дорогой и ограниченный инструмент, а не магия.</li>
+        <li>Практические ограничения: experimental flag, отсутствие auto-worktree, permission mode lead, Task tools для task list, возможное запаздывание статусов и <code>/resume</code> без in-process teammates.</li>
       </ul>
     </section>
 

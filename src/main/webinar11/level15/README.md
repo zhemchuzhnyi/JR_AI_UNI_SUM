@@ -10,8 +10,10 @@
 - [Лекция 4 — Orchestration patterns и соседние понятия](lecture4/index.html)
 - [Лекция 5 — Делегирование и границы ответственности](lecture5/index.html)
 
-## Практика вебинара
+## Дополнительно
 
-- [Research-workflow: два коллектора и join](../practice/index.html)
+- [Контрольные вопросы уровня 15](CONTROL_QUESTIONS.html)
+- [Практика вебинара — research-workflow](../practice/index.html)
+- [Аудит покрытия презентации](../COVERAGE.md)
 
 Материалы уровня будут добавляться по мере разбора следующих лекций вебинара 11.

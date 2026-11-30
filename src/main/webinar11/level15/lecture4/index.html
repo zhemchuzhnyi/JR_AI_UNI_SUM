@@ -184,8 +184,18 @@ Diff: только support/*</code></pre>
   tests: ./gradlew test --tests "*RefundInbox*"
   diff_scope: support/RefundInboxService.java, support/RefundInboxServiceTest.java
   api_contract: unchanged
-  result: VERIFIED | REWORK</code></pre>
+  result: VERIFIED | REWORK | BLOCKED</code></pre>
+      <p>Три пользовательских выхода:</p>
+      <table>
+        <thead><tr><th>Статус</th><th>Что значит</th><th>Дальше</th></tr></thead>
+        <tbody>
+          <tr><td><code>VERIFIED</code></td><td>checks прошли</td><td>решение человека</td></tr>
+          <tr><td><code>REWORK</code></td><td>есть failing check и попытки</td><td>ограниченная итерация</td></tr>
+          <tr><td><code>BLOCKED</code></td><td>нет данных или лимит исчерпан</td><td>evidence и вопрос</td></tr>
+        </tbody>
+      </table>
       <p>Именно вокруг verifier формализуется finish line: executor меняет код, пока condition не выполнена, а как только выполнена — задача переходит в человеческое решение. Без описанной condition вы возвращаетесь в ручную диспетчеризацию: «ну что, теперь лучше?», «а теперь?», «а ещё раз посмотри». Утомляет человека, Claude и бюджет токенов.</p>
+      <p><code>/goal &lt;condition&gt;</code> просит модель после каждого хода оценить условие, но сам не запускает tests и не читает files: evidence должна получить основная сессия. Для детерминированной остановки используйте test script или command-based Stop hook.</p>
       <p>Отдельно полезен situational pattern <strong>hypothesis A / hypothesis B / neutral verifier</strong>. Он хорош там, где две гипотезы причины бага спорят между собой: один доказывает версию A, второй — версию B, а neutral verifier смотрит на воспроизводимые признаки и решает, какая гипотеза выдерживает проверку. Без neutral verifier это философский кружок по интересам.</p>
     </section>
 
@@ -211,6 +221,27 @@ Human decision</code></pre>
     </section>
 
     <section>
+      <h2>8. Fork/join: одновременный старт и сборка результата</h2>
+      <p>Две роли на схеме ещё не означают параллельную работу. Нужен одновременный старт и явная точка join.</p>
+      <pre><code>Запусти два read-only subagent параллельно.
+api-owner: найди текущий orders API contract.
+ui-owner: найди, где UI строит status filter.
+Верни RESULT или BLOCKED + files + evidence.
+После обоих результатов сохрани join в CONTRACT.md.
+Source code не меняй.</code></pre>
+      <p><code>/subtask &lt;task&gt;</code> — forked subagent с полным контекстом разговора, результат возвращается в текущую сессию. <code>/fork</code> — копия разговора в отдельную фоновую сессию, она появляется в <code>claude agents</code>. <code>/tasks</code> помогает наблюдать за выполнением.</p>
+      <p>Оба worker имеют overlapping time. Join начинается после двух результатов и собирает <code>CONTRACT.md</code>. Блокирующе ждать субагентов Claude не будет: оба уходят в фон, результаты приходят уведомлениями, и join он делает по ним. Поэтому условие «после обоих результатов» в промпте — не украшение, а точка сборки.</p>
+      <p><strong>Join — это сборка общего результата, а не сбор сообщений.</strong> Два worker могут дать верные локальные ответы, которые противоречат друг другу.</p>
+      <ul>
+        <li>приведите результаты к одной schema и stable ID;</li>
+        <li>уберите дубли, но сохраните provenance;</li>
+        <li>противоречие отметьте как <code>CONFLICT</code> с evidence обеих сторон;</li>
+        <li>отсутствующий результат оставьте как <code>partial coverage</code>, не заполняйте догадкой.</li>
+      </ul>
+      <p>Verifier проверяет итоговый artifact после join: общий contract, полноту, конфликты и неподтверждённые claims. Если второй worker зависит от первого, это serial pipeline. Не маскируйте стрелками обычную очередь.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Паттерн оркестрации — схема ролей, артефактов и проверок, а не набор агентов.</li>
@@ -224,6 +255,9 @@ Human decision</code></pre>
         <li>hypothesis A / hypothesis B / neutral verifier — для конкурирующих гипотез.</li>
         <li>Pipeline diagram фиксирует паттерн как командный артефакт.</li>
         <li>Проверка: уберите слово agent — роль, артефакт и проверка должны остаться осмысленными.</li>
+        <li>Fork/join требует одновременного старта и явной точки сборки.</li>
+        <li>Join — новый общий артефакт: schema, provenance, conflicts, partial coverage.</li>
+        <li><code>/subtask</code> возвращает результат в сессию, <code>/fork</code> создаёт фоновую копию разговора.</li>
       </ul>
     </section>
 

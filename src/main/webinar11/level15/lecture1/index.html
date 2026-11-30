@@ -101,6 +101,24 @@
           <tr><td>Background session</td><td>Работа действительно независима и её можно вести асинхронно</td><td>Advanced operational mode; нужен явный status tracking</td></tr>
         </tbody>
       </table>
+      <h3>Четыре модели координации и входы</h3>
+      <table>
+        <thead><tr><th>Модель</th><th>Кто держит план</th><th>Когда брать</th></tr></thead>
+        <tbody>
+          <tr><td>subagents</td><td>lead session</td><td>независимый research или review с возвратом результата</td></tr>
+          <tr><td>agent view</td><td>человек</td><td>несколько независимых полных сессий</td></tr>
+          <tr><td>agent teams</td><td>lead + mailbox (и shared task list, если включён)</td><td>teammates обмениваются findings по ходу</td></tr>
+          <tr><td>dynamic workflows</td><td>JavaScript script</td><td>повторяемая orchestration многих subagents</td></tr>
+        </tbody>
+      </table>
+      <p><code>worktree</code> изолирует изменения, а <code>/batch</code> сочетает subagents и worktrees. <code>/tasks</code>, <code>claude agents</code> и <code>/workflows</code> помогают наблюдать за выбранной моделью. Dynamic workflow запускается ключевым словом <code>ultracode</code> в промпте или прямой просьбой своими словами, например «use a workflow».</p>
+      <p>Два быстрых входа в fork/join легко спутать:</p>
+      <ul>
+        <li><code>/subtask &lt;task&gt;</code> — forked subagent с полным контекстом разговора; его результат возвращается в эту сессию;</li>
+        <li><code>/fork</code> — копия разговора в отдельную фоновую сессию; она появляется строкой в <code>claude agents</code>.</li>
+      </ul>
+      <p>Для agent view: <code>claude --bg --name "..." "..."</code> создаёт фоновую сессию, <code>claude agents</code> показывает список, <code>Space</code> открывает peek и reply, <code>Enter</code> подключает полную сессию, а <code>/list-agents</code> показывает, кому Claude может писать.</p>
+
       <p>То есть plan mode и worktree — не ещё два «следующих агента в списке», а модификаторы выбранного уровня. Конкретный surface background-сессий и agent team может отличаться по версии Claude Code, но принцип выбора остаётся.</p>
       <p>Чтобы это почувствовать, полезно вести короткий decision record рядом с <code>AGENT_HANDOFF_CONTRACT.md</code>:</p>
       <pre><code># Решение по параллелизму — COM-482
@@ -305,6 +323,8 @@ one session + plan mode
         <li>Первый артефакт — <code>parallelism-decision.template.md</code>.</li>
         <li>Важно фиксировать не только выбранный уровень, но и отклонённые варианты с причиной.</li>
         <li>Не запустить лишних агентов, когда очень хочется, — профессиональный навык.</li>
+        <li>Четыре модели координации: subagents, agent view, agent teams, dynamic workflows.</li>
+        <li><code>/subtask</code> возвращает результат в сессию, <code>/fork</code> создаёт фоновую копию; <code>/tasks</code>, <code>claude agents</code> и <code>/workflows</code> — surface для наблюдения.</li>
       </ul>
     </section>
 

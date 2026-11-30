@@ -14,7 +14,9 @@
 
 Дополнительно:
 
+- [Уровень 15 — 30 контрольных вопросов](level15/CONTROL_QUESTIONS.html)
 - [Практика вебинара — research-workflow с двумя коллекторами](practice/index.html)
+- [Аудит покрытия презентации](COVERAGE.md)
 
 Материалы уровня будут добавляться по мере разбора следующих лекций вебинара 11.
 
@@ -27,4 +29,5 @@
 - Добавлена лекция 4 уровня 15: паттерны planner/executor/verifier, researcher/implementer/reviewer, architect/coder/tester, роли без обязательных агентов, termination model и pipeline diagram.
 - Добавлена лекция 5 уровня 15: оси деления работы, delegation brief, stop condition, handoff, порядок интеграции и agent pipeline для Commerce OS.
 - Добавлена отдельная практика вебинара 11: research-workflow с двумя независимыми коллекторами, join, provenance, partial coverage и сравнением с single-agent baseline.
-- Ссылка на презентацию вебинара добавлена.
+- Добавлены 30 контрольных вопросов уровня 15 (25 базовых и 5 прикладных).
+- Добавлен `COVERAGE.md`; презентация вебинара 11 синхронизирована с лекциями, практикой и вопросами.

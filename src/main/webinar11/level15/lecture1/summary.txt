@@ -39,6 +39,24 @@ Parallelism — это не «фича», а design decision. Его прини�
 | worktree | Нужны параллельные или рискованные edits | File/Git isolation; часто идёт вместе с выбранным уровнем |
 | Background session | Работа действительно независима и её можно вести асинхронно | Advanced operational mode; нужен явный status tracking |
 
+### Четыре модели координации и входы
+
+| Модель | Кто держит план | Когда брать |
+|---|---|---|
+| subagents | lead session | независимый research или review с возвратом результата |
+| agent view | человек | несколько независимых полных сессий |
+| agent teams | lead + mailbox (и shared task list, если включён) | teammates обмениваются findings по ходу |
+| dynamic workflows | JavaScript script | повторяемая orchestration многих subagents |
+
+`worktree` изолирует изменения, а `/batch` сочетает subagents и worktrees. `/tasks`, `claude agents` и `/workflows` помогают наблюдать за выбранной моделью. Dynamic workflow запускается ключевым словом `ultracode` в промпте или прямой просьбой своими словами, например «use a workflow».
+
+Два быстрых входа в fork/join легко спутать:
+
+- `/subtask <task>` — forked subagent с полным контекстом разговора; его результат возвращается в эту сессию;
+- `/fork` — копия разговора в отдельную фоновую сессию; она появляется строкой в `claude agents`.
+
+Для agent view: `claude --bg --name "..." "..."` создаёт фоновую сессию, `claude agents` показывает список, `Space` открывает peek и reply, `Enter` подключает полную сессию, а `/list-agents` показывает, кому Claude может писать.
+
 То есть plan mode и worktree — не ещё два «следующих агента в списке», а модификаторы выбранного уровня. Конкретный surface background-сессий и agent team может отличаться по версии Claude Code, но принцип выбора остаётся.
 
 Чтобы это почувствовать, полезно вести короткий decision record рядом с `AGENT_HANDOFF_CONTRACT.md`:
@@ -280,6 +298,8 @@ one session + plan mode
 - Первый артефакт — `parallelism-decision.template.md`.
 - Важно фиксировать не только выбранный уровень, но и отклонённые варианты с причиной.
 - Не запустить лишних агентов, когда очень хочется, — профессиональный навык.
+- Четыре модели координации: subagents, agent view, agent teams, dynamic workflows.
+- `/subtask` возвращает результат в сессию, `/fork` создаёт фоновую копию; `/tasks`, `claude agents` и `/workflows` — surface для наблюдения.
 
 ## Практика (15–25 минут)
 
