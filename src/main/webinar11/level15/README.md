@@ -1,5 +1,7 @@
 # Уровень 15
 
+**Презентация вебинара 11:** https://ru-claude-code-11-772d.javarush-university.workers.dev/
+
 ## Лекции
 
 - [Лекция 1 — Уровни параллельности до agent team](lecture1/index.html)
