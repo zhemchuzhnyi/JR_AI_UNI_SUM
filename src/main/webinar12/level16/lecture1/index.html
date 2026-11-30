@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Worktree workstreams: контракт трека, отдельная папка и сессия, мониторинг по сигналам, accept/reject/split и обязательный cleanup с parallel-session-log.md.">
+  <title>Claude Code — 16 уровень, лекция 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a></nav>
+    <header>
+      <div class="eyebrow">Worktree workstreams</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">16 уровень · лекция 1</div>
+    </header>
+
+    <div class="lead">
+      Параллельность — усилитель, а не ускоритель. Workstream нужен для независимого трека: контракт, отдельная ветка и worktree, изолированная сессия, проверяемые сигналы, явное решение и обязательный cleanup.
+    </div>
+
+    <section>
+      <h2>1. Параллельность не ускоряет — она усиливает</h2>
+      <p>Когда разработчик впервые узнаёт о параллельных треках, их хочется превратить в универсальный ускоритель: «Сейчас запущу три сессии, четыре ветки и, если повезёт, к вечеру будет готов продукт». Параллельность — усилитель. Хорошо нарезали задачу — экономите время. Плохо — быстрее производите хаос.</p>
+      <p>Параллельный трек, или <strong>workstream</strong>, — отдельный трек со своей целью, веткой, worktree, сессией и понятным финалом. Ключевое слово — <strong>независимый</strong>. Не можете в одном абзаце сказать, что должно получиться, какие файлы трогать и по какому сигналу работа закончена, — задачу рано выносить в поток.</p>
+      <p>Хороший кандидат для отдельного трека в Commerce OS:</p>
+      <pre><code>Вынести расчёт итоговой суммы checkout в отдельный сервис
+внутри src/checkout/*, не трогая payments и orders,
+закончить, когда целевые тесты зелёные и diff остаётся компактным.</code></pre>
+      <p>Плохой:</p>
+      <pre><code>Разобраться, почему иногда ломается заказ, скидка, налоги
+и вообще что-то странное в оплате.</code></pre>
+      <p>Второе — клубок неизвестности: распутайте его в одной основной сессии, потом делите.</p>
+      <div class="callout">Параллельность не уменьшает неопределённость. Она делает её дороже.</div>
+      <pre><code>Задача
+  → Контракт трека
+  → Ветка + worktree
+  → Изолированная сессия
+  → Diff + проверки
+  → Решение
+      → принять: merge
+      → взять часть: cherry-pick
+      → отклонить: cleanup
+  → Запись в лог</code></pre>
+      <p>Если какого-то узла нет — явного решения в конце или проверок посередине, — это не управляемый трек, а надежда на лучшее. Git её не индексирует.</p>
+    </section>
+
+    <section>
+      <h2>2. Четыре уровня нельзя смешивать</h2>
+      <p>Самая частая причина путаницы — смешение уровней. Человек говорит «у меня есть ветка», а имеет в виду сессию Claude. Или говорит «агент всё сделал», а в Git пусто. Полезно разделять четыре уровня: <strong>session, worktree, Git и human</strong>.</p>
+      <table>
+        <thead><tr><th>Уровень</th><th>За что отвечает</th><th>Чего не делает</th></tr></thead>
+        <tbody>
+          <tr><td>Сессия / агент</td><td>Выполняет конкретную работу, собирает контекст, меняет код или анализирует</td><td>Не хранит официальную историю проекта</td></tr>
+          <tr><td>worktree</td><td>Даёт отдельную папку и файловую изоляцию для трека</td><td>Не заменяет Git и не принимает решения</td></tr>
+          <tr><td>Git</td><td>Показывает diff, хранит коммиты, помогает с merge и rollback</td><td>Не знает, хорошее ли у вас архитектурное решение</td></tr>
+          <tr><td>Человек</td><td>Утверждает план, читает diff, решает merge / reject / split</td><td>Не должен вручную догадываться обо всём без артефактов и критериев</td></tr>
+        </tbody>
+      </table>
+      <p>Аналогия: ветка — сюжетная линия, worktree — отдельный стол в мастерской, сессия — разговор у этого стола, человек — редактор, который решает, войдёт ли сцена в финальную версию.</p>
+      <p>Если хотите, чтобы второй трек действительно был отдельным, создайте для него отдельную папку через worktree и запускайте отдельную Claude-сессию именно в этой папке. Не надо держать одну сессию на main, вторую — «мысленно в соседнем мире», а третью — в режиме «я всё помню». Память разработчика благородна, но в пятницу после обеда работает как кэш с произвольной политикой вытеснения.</p>
+    </section>
+
+    <section>
+      <h2>3. Контракт трека до первого коммита</h2>
+      <p>Прежде чем поднимать новый worktree, зафиксируйте маленький документ: что вообще должен делать трек. Это не огромная спецификация, а короткий контракт трека. В Workflow Kit такой шаблон удобно хранить рядом с handoff notes и review-шаблонами.</p>
+      <pre><code># track-checkout-refactor.md
+Цель: вынести расчёт итоговой суммы checkout в отдельный сервис
+Worktree: ../commerce-os.checkout-flow
+Входит в scope: src/checkout/*, tests/checkout/*
+Не входит: src/payments/*, src/orders/*
+Стоп-условие: Checkout-тесты зелёные, diff до 300 строк</code></pre>
+      <p>Текст можно открыть за десять секунд и понять, что разрешено треку, а что запрещено. Если позже трек начинает менять <code>src/payments/*</code>, вы не спорите с агентом философски и не гадаете, «может, так тоже нормально». Вы видите, что трек вышел за границы.</p>
+      <p>Особенно важны две строки: <strong>не входит</strong> и <strong>стоп-условие</strong>. Первая защищает от доброго, но опасного «раз уж я тут был, ещё чуть-чуть улучшил архитектуру». Вторая защищает от бесконечной жизни ветки. Трек без стоп-условия — это сериал, который давно надо было закрыть.</p>
+      <div class="callout">Если вы не можете написать строку «не входит в scope», не запускайте параллельный трек.</div>
+      <p>Значит, вы пока не отделили задачу от окружающего тумана.</p>
+    </section>
+
+    <section>
+      <h2>4. Worktree без магии</h2>
+      <p>Worktree создаёт ещё одну рабочую директорию для того же репозитория, обычно на другой ветке. Это не полная копия проекта и не отдельный <code>.git</code>-мир. История и объекты у репозитория общие, а файлы на диске — отдельные. Поэтому можно одновременно держать main в одной папке, а рискованный рефакторинг — в другой.</p>
+      <p>Если ветки ещё нет, удобно создавать её прямо при добавлении worktree:</p>
+      <pre><code>git worktree add -b feature/checkout-refactor ../commerce-os.checkout-flow
+cd ../commerce-os.checkout-flow
+git status
+# On branch feature/checkout-refactor
+# nothing to commit, working tree clean</code></pre>
+      <p>Если ветка уже существует, команда короче: добавляете новую папку и привязываете её к готовой ветке.</p>
+      <p>Посмотреть существующие worktree:</p>
+      <pre><code>git worktree list
+# /repo/commerce-os abcd123 [main]
+# /repo/commerce-os.checkout-flow abcd123 [feature/checkout-refactor]</code></pre>
+      <p>Вы буквально видите две рабочие директории: одна на main, вторая на новой ветке. Проект один, но драки за одни файлы в одной папке больше нет. Запускаете Claude из новой директории — получаете по-настоящему изолированный трек, а не «ну я просто сейчас аккуратно не перепутаю».</p>
+      <p>Если в Claude есть панель активных сессий или агентов, используйте её для наблюдения. Название интерфейса может отличаться от версии к версии. Но источник истины всё равно прежний: папка worktree, Git-состояние и тесты.</p>
+    </section>
+
+    <section>
+      <h2>5. Мониторинг по сигналам, не по тону</h2>
+      <p>Когда трек запущен, появляется соблазн следить за ним по сообщениям сессии. Агент пишет «завершил» — вы выдыхаете. Агент пишет «почти готово» — выдыхаете тревожнее. Проблема в том, что уверенный тон не является метрикой прогресса.</p>
+      <p>Для мониторинга нужны проверяемые сигналы:</p>
+      <ul>
+        <li>состояние ветки: есть ли изменения, сколько, закоммичены ли;</li>
+        <li>размер diff;</li>
+        <li>целевые тесты;</li>
+        <li>короткая запись в логе трека: что проверили и к чему пришли.</li>
+      </ul>
+      <p>Если основная папка проекта одна, а трек в соседней, удобен <code>-C</code>:</p>
+      <pre><code>git -C ../commerce-os.checkout-flow status --short
+git -C ../commerce-os.checkout-flow diff --stat
+( cd ../commerce-os.checkout-flow &amp;&amp; ./gradlew test --tests "*Checkout*" )</code></pre>
+      <p>Вы не спрашиваете «ну как там?», а смотрите на состояние файлов и результат проверки. Если diff вырос с 40 строк до 700 — сигнал. Если тесты зелёные — другой сигнал. Если <code>status --short</code> пустой, а сессия рассказывает, что «многое сделано», значит, либо всё закоммичено, либо пока ничего нет; тогда смотрите <code>git log</code>.</p>
+      <p>Коммиты, которых ещё нет в main:</p>
+      <pre><code>git -C ../commerce-os.checkout-flow log --oneline main..HEAD
+# 3fa12bc вынесен расчёт скидки в CheckoutTotalService
+# a20b6de обновлены тесты checkout</code></pre>
+      <p>Такой мониторинг особенно полезен при нескольких треках. Иначе через час начинается «а где был тот хороший diff, который кто-то уже сделал».</p>
+    </section>
+
+    <section>
+      <h2>6. Решение по треку: accept, reject, split</h2>
+      <p>Самый важный момент — не запуск, а финальное решение. Трек должен заканчиваться не фразой «надо потом посмотреть», а явным исходом. Обычно есть четыре нормальных варианта: принять, взять часть, разделить или отклонить. Иногда нужен revert, если ошибка обнаружилась после вливания, но это исправление позднего решения, а не базовый сценарий.</p>
+      <table>
+        <thead><tr><th>Решение</th><th>Когда подходит</th><th>Что это значит</th></tr></thead>
+        <tbody>
+          <tr><td>Принять</td><td>Scope соблюдён, diff понятный, проверки зелёные</td><td>Трек можно сливать целиком</td></tr>
+          <tr><td>Взять часть</td><td>Внутри трека есть полезный кусок и лишний кусок</td><td>Берём безопасные коммиты, остальное оставляем</td></tr>
+          <tr><td>Разделить</td><td>Трек решил две задачи сразу</td><td>Режем на два отдельных изменения</td></tr>
+          <tr><td>Отклонить</td><td>Трек ушёл в сторону или принёс больше риска, чем пользы</td><td>Сохраняем полезные заметки, код не вливаем</td></tr>
+        </tbody>
+      </table>
+      <p><code>cherry-pick</code> полезен, когда трек принёс не «всё или ничего», а один хороший коммит внутри неудачной общей истории:</p>
+      <pre><code>git switch main
+git cherry-pick 3fa12bc
+git revert 9ab44de</code></pre>
+      <p>Не стесняйтесь слова «отклонить». Разработчики часто жалеют проделанную работу: «ну агент же старался», «ну diff же красивый». Иногда дешевле выбросить трек, чем неделю разгребать последствия. Код не обижается. Продакшен иногда очень даже.</p>
+      <p>Решение фиксируется в коротком логе:</p>
+      <pre><code>Decision: cherry-pick only tests from promo track; reject refactor in CartTotal.
+Reason: checkout track owns src/checkout/*, promo track broke scope boundary.</code></pre>
+      <p>Две строки экономят массу времени будущему вам. А будущий вы обычно самый ворчливый reviewer в команде.</p>
+    </section>
+
+    <section>
+      <h2>7. Cleanup как обязательная часть работы</h2>
+      <p>Считать cleanup второстепенным — особый вид самообмана. «Потом» — это либо «никогда», либо «через две недели, когда никто не помнит, что это за папка рядом с проектом». Так появляются кладбища worktree, старые ветки, ложное ощущение работы и странные CI-скрипты.</p>
+      <p>Хороший cleanup начинается не с удаления папки, а с вопроса: что из трека стоит сохранить как артефакт. Даже отклонённый трек даёт находку — кусок анализа, план, список рисков, хороший тест. Их выносят в лог трека, handoff note или, если это reusable правило/шаблон, в отдельный markdown-файл в Workflow Kit. И только потом убирают папку.</p>
+      <p>Когда решение принято, удаление буднично:</p>
+      <pre><code>git worktree remove ../commerce-os.checkout-flow
+git branch -d feature/checkout-refactor
+git worktree prune</code></pre>
+      <p>Если внутри worktree остались незакоммиченные изменения, Git, скорее всего, не даст удалить его молча. Это правильное поведение: сначала решите, сохраняем работу или сознательно выбрасываем. Не удаляйте папку мышкой и не удивляйтесь потом, почему репозиторий смотрит с укором.</p>
+      <p>Когда cleanup встроен в ритуал окончания трека: приняли — убрали папку, почистили ссылки, обновили лог; отклонили — сохранили заметки, убрали папку, пометили решение. Тогда параллельная работа остаётся инструментом, а не живёт собственной жизнью.</p>
+    </section>
+
+    <section>
+      <h2>8. Артефакт parallel-session-log.md</h2>
+      <p>Чтобы треки не оставались только в памяти и глубинах терминала, полезно вести короткий лог. В Workflow Kit удобно хранить шаблон, а рабочий лог — рядом с проектом и конкретным треком. Он должен за минуту отвечать: какой был трек, где жил, что проверили, какое решение приняли и всё ли убрали.</p>
+      <pre><code># parallel-session-log.md
+## Трек
+feature/checkout-refactor
+## Сессия
+checkout-refactor-2026-05-24
+## Worktree
+../commerce-os.checkout-flow
+## Область изменений
+src/checkout/*, tests/checkout/*
+## Стоп-условие
+Checkout-тесты зелёные, diff меньше 300 строк
+## Проверено
+- git diff --stat
+- ./gradlew test --tests "*Checkout*"
+## Решение
+accept
+## Сохранённые артефакты
+- track-checkout-refactor.md
+- review-notes.md
+## Чистка
+- worktree removed: yes
+- branch removed: yes</code></pre>
+      <p>Здесь нет бюрократии ради бюрократии. Файл не дублирует Git и не заменяет PR. Он связывает контекст трека, сигналы проверки и решение человека. Через несколько дней вы открываете его и понимаете, что произошло. Через месяц другой разработчик тоже понимает. Параллельная работа перестаёт быть «магией, которую Вася наколдовал в терминале», и становится нормальным командным процессом.</p>
+      <p>Если хранить шаблоны логов в Workflow Kit, команда начинает видеть паттерны: какие треки чаще принимаются целиком, какие уходят в cherry-pick, какие расползаются по scope. Это полезная инженерная обратная связь без сложных метрик и дашбордов.</p>
+      <p>С отдельным worktree, коротким контрактом, сигналами мониторинга и <code>parallel-session-log.md</code> трек перестаёт быть туманным. Параллельная работа становится спокойной. А в инженерии это обычно и есть признак, что вы всё делаете правильно.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Параллельность — усилитель, а не ускоритель: она усиливает и хорошую нарезку, и хаос.</li>
+        <li>Workstream — независимый трек с целью, веткой, worktree, сессией и понятным финалом.</li>
+        <li>Если не можете назвать scope, out-of-scope и стоп-условие, трек запускать рано.</li>
+        <li>Четыре уровня: session, worktree, Git, human; не ждите от одного работу другого.</li>
+        <li>Контракт трека пишется до первого коммита.</li>
+        <li>Worktree даёт отдельную папку и файловую изоляцию, но не заменяет Git и решения.</li>
+        <li>Мониторинг — по status, diff, tests и log, а не по уверенному тону.</li>
+        <li>Решение по треку: accept, cherry-pick, split или reject; оно должно быть явным.</li>
+        <li>Cleanup обязателен: сохранить артефакты, удалить worktree и ветку, сделать prune.</li>
+        <li><code>parallel-session-log.md</code> связывает контекст, проверки и решение.</li>
+        <li>Спокойная параллельная работа — признак правильно построенного процесса.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> провести один учебный workstream от контракта до cleanup и зафиксировать его в <code>parallel-session-log.md</code>.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте временный учебный Git-репозиторий с одним файлом и baseline-коммитом. Не используйте рабочий проект.</li>
+        <li>Напишите <code>track-checkout-refactor.md</code>: цель, worktree, scope, out-of-scope, стоп-условие. Убедитесь, что scope не пересекается с <code>payments/</code> и <code>orders/</code>.</li>
+        <li>Создайте ветку и worktree командой <code>git worktree add -b feature/checkout-refactor ../scratch.checkout-flow</code>, внесите маленькое изменение и сделайте коммит.</li>
+        <li>Соберите сигналы: <code>git status --short</code>, <code>git diff --stat</code>, <code>git log --oneline main..HEAD</code> (если основная ветка называется <code>master</code>, используйте <code>master..HEAD</code>). Если тестов нет, зафиксируйте это как ограничение, а не выдумывайте результат.</li>
+        <li>Примите решение <code>accept</code>, <code>cherry-pick</code>, <code>split</code> или <code>reject</code>, заполните <code>parallel-session-log.md</code>, затем выполните cleanup: <code>git worktree remove</code>, <code>git branch -d</code> (если слито) и <code>git worktree prune</code>. Если Claude Code или Git недоступны, выполните упражнение вручную и честно отметьте симуляцию.</li>
+      </ol>
+      <p class="muted"><strong>Если Git или Claude Code недоступны:</strong> пройдите контракт, сигналы и решение вручную; критерии проверки те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Есть контракт трека с scope, out-of-scope и стоп-условием.</li>
+        <li>Worktree создан и привязан к отдельной ветке.</li>
+        <li>Сигналы мониторинга собраны командами, а не «на глаз».</li>
+        <li>Решение по треку явное и объяснено.</li>
+        <li><code>parallel-session-log.md</code> содержит трек, worktree, проверки, решение и cleanup.</li>
+        <li>Worktree и временная ветка убраны или оставлены осознанно.</li>
+        <li>Нет реальных секретов и изменений в рабочем проекте.</li>
+        <li>Если инструменты недоступны, симуляция явно помечена.</li>
+      </ul>
+    </section>
+
+    <footer>16 уровень · лекция 1. Трек заканчивается не «надо посмотреть», а явным решением и cleanup. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level16.lecture01" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
