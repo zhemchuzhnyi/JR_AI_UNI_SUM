@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="3-layer review и human checkpoints: локальный review, deterministic quality gates, human approval, hooks и фиксация checkpoints в артефактах.">
+  <title>Claude Code — 16 уровень, лекция 4</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture3/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a> <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a></nav>
+    <header>
+      <div class="eyebrow">3-layer review</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">16 уровень · лекция 4</div>
+    </header>
+
+    <div class="lead">
+      Автономность без checkpoints — отложенный хаос. Три слоя review: дешёвый локальный контроль, детерминированные quality gates и дорогие решения, которые остаются за человеком.
+    </div>
+
+    <section>
+      <h2>1. Автономность без точек контроля — это отложенный хаос</h2>
+      <p>Когда вы впервые запускаете несколько параллельных треков, возникает соблазнительная мысль: «Теперь агенты сами разберутся, а я потом посмотрю итог». На бумаге это мечта. На практике быстро получается ситуация, где никто не знает, какой план утверждён, какой diff допустим, почему CI красный и кто разрешил трогать <code>payments/</code>. Автономность хороша ровно до секунды, пока кто-то не должен принять риск на себя.</p>
+      <p>Важно развести два похожих, но разных понятия:</p>
+      <ul>
+        <li><strong>Checkpoint</strong> — точка осознанного перехода между состояниями работы: одобрение плана, разрешение на edits, решение о merge, подтверждение деплоя. Отвечает на вопрос «кто сейчас принимает решение».</li>
+        <li><strong>Quality gate</strong> — барьер на проверках: не пускает изменение дальше, пока не выполнены условия. Отвечает на вопрос «что должно пройти, чтобы решение имело смысл обсуждать».</li>
+      </ul>
+      <p>В Commerce OS один трек рефакторит корзину, второй меняет скидки, третий пишет тесты. Не зафиксировали, когда план approved, какой diff в рамках ownership и кто решает merge order — и хорошие по отдельности изменения конфликтуют, как соседи, которые одновременно решили сверлить стену.</p>
+      <pre><code>План
+  → Изменения
+  → Layer 1: локальный review
+  → Layer 2: CI и quality gates
+  → Layer 3: человеческое одобрение
+  → Merge / выпуск</code></pre>
+      <div class="callout">Человек не мешает автоматизации — он ставит точки, где её перестаёт хватать.</div>
+    </section>
+
+    <section>
+      <h2>2. 3-layer review как карта ответственности</h2>
+      <p>Когда разработчик впервые слышит про human checkpoints, он часто пишет один бесконечный список: проверить план, diff, тесты, merge, деплой, секреты, а потом ещё раз на всякий случай. Получается тревожный список на холодильнике. Полезнее разложить точки контроля по модели 3-layer review.</p>
+      <p>Здесь Layer — слой review-решений: кто и на каком рубеже смотрит на изменение. Не уровень тестов и не таксономия session / worktree / Git / human.</p>
+      <table>
+        <thead><tr><th>Слой review</th><th>Где срабатывает</th><th>Кто основной участник</th><th>Что обычно решается</th></tr></thead>
+        <tbody>
+          <tr><td>Layer 1</td><td>локально, до commit или push</td><td>автор изменения + reviewer-agent / свежий контекст</td><td>одобрить план, разрешить edits, прочитать diff</td></tr>
+          <tr><td>Layer 2</td><td>CI и quality gates</td><td>автоматические проверки + при необходимости AI-assisted review</td><td>пропускать ли изменение дальше к merge</td></tr>
+          <tr><td>Layer 3</td><td>команда и рискованные действия</td><td>человек, владелец зоны, тимлид, ответственный инженер</td><td>можно ли merge, deploy, трогать конфиг, БД, внешние записи</td></tr>
+        </tbody>
+      </table>
+      <p>Модель убирает ненужные дубли: не нужно ставить «охранника» у каждой двери. No-secrets scan уже стоит blocking gate на Layer 2 — нет смысла вручную перечитывать репозиторий на Layer 3, если задача не high-risk.</p>
+      <p>Слои не конкурируют: Layer 1 дешёвый и быстрый; Layer 2 безэмоциональный: ему всё равно, что агент «очень старался»; Layer 3 нужен там, где цена ошибки выше цены паузы.</p>
+    </section>
+
+    <section>
+      <h2>3. Layer 1: дешёвые локальные checkpoints</h2>
+      <p>Локальный review кажется скучным — именно поэтому его чаще всего пропускают. Но Layer 1 — самый дешёвый слой контроля: ошибка здесь стоит минуты, а после merge нескольких треков — часы и настроение команды.</p>
+      <p>В параллельной работе Layer 1 обычно включает четыре решения:</p>
+      <ol>
+        <li>Кто-то одобряет план или разбиение задачи.</li>
+        <li>Для нетривиальной задачи — checkpoint перед реальными edits.</li>
+        <li>Чтение diff до commit.</li>
+        <li>Быстрый локальный прогон проверок под текущий scope.</li>
+      </ol>
+      <p>В Workflow Kit это удобно зафиксировать артефактом <code>CHECKPOINTS.md</code>:</p>
+      <pre><code># CHECKPOINTS.md
+## Слой 1
+- plan approved before edits
+- scope confirmed for current track
+- diff reviewed before commit
+- targeted checks passed locally</code></pre>
+      <p>Важен не файл как фетиш, а повторяемость. При двух-трёх workstreams память подменяет факты: «план вроде обсуждали», «дифф вроде нормальный», «тесты кто-то запускал». Запись возвращает процесс из тумана в проверяемую реальность.</p>
+      <p>На этом слое reviewer-agent полезен, но его роль скромная. Он не «принимает PR» — помогает увидеть scope creep, странные изменения в соседних файлах, отсутствие тестов, пробелы в reasoning. Хороший Layer 1: автор делает изменение, reviewer-agent возвращает findings, человек читает diff и решает. Плохой: агент сказал «looks good», и все радостно разошлись.</p>
+    </section>
+
+    <section>
+      <h2>4. Layer 2: детерминированные quality gates</h2>
+      <p>Когда изменение выходит за пределы локального контекста, нужен слой, которому всё равно, кто писал код — вы, агент, коллега или вдохновенная кофемашина. Layer 2 — CI и quality gates, где решают не обещания, а сигналы: тесты, линт, сборка, типы, smoke checks, регрессионные проверки, проверка секретов, наличие описания риска.</p>
+      <p>Главная сила Layer 2 в том, что он не спорит. Падает <code>./gradlew test</code> — никакая харизма агента не сделает факт менее красным. Не «как вам кажется», а «прошло или нет».</p>
+      <p>Для Commerce OS разумный минимум:</p>
+      <ul>
+        <li>тесты по затронутому модулю;</li>
+        <li>сборка;</li>
+        <li>статические проверки;</li>
+        <li>smoke check основного сценария;</li>
+        <li>no-secrets scan.</li>
+      </ul>
+      <p>Иногда добавляют AI-assisted review по diff — но AI review здесь дополнение к deterministic checks, не их замена.</p>
+      <p>Hooks лучше всего чувствуют себя на стыке Layer 1 и Layer 2: прогнать форматирование, заблокировать коммит с утёкшим секретом, запустить небольшой регрессионный набор.</p>
+      <pre><code>{
+  "pre-commit": [
+    { "name": "no-secrets", "command": "scripts/no-secrets.sh", "blocking": true },
+    { "name": "format", "command": "scripts/format.sh", "blocking": false }
+  ]
+}</code></pre>
+      <p><code>blocking</code> и <code>non-blocking</code> — принципиально разные роли. Форматирование — помощник, подчищает хвосты. Проверка на секреты — настоящий gate. Но даже блокирующий hook не «финальный одобряющий»: он лишь не пускает изменение дальше, пока условие не выполнено.</p>
+      <p>Gate, который никогда не падает, бесполезен — он поверхностный или его давно не пересматривали. Gate, падающий в половине задач по шуму, тоже плох: команда начинает его игнорировать. Настоящий quality gate ловит реальные нарушения и остаётся узким, чтобы ему верили.</p>
+    </section>
+
+    <section>
+      <h2>5. Layer 3: дорогие решения остаются за человеком</h2>
+      <p>На Layer 1 и Layer 2 многое автоматизируется. Но есть зона, где автоматизация должна остановиться и честно сказать: «Дальше, пожалуйста, человек». Это решения, затрагивающие общую историю проекта, чувствительные зоны или дорогие последствия ошибки.</p>
+      <p>В параллельной работе Layer 3 особенно важен: здесь встречаются результаты нескольких треков. Один агент подготовил refactor checkout flow, второй правил promo rules, третий добавил тесты. По отдельности всё хорошо. Но решение о merge order, объединении в main, конфигурации или выпуске нельзя передать механизму, который проверял линт.</p>
+      <p>Правило для <code>CLAUDE.md</code> или policy-документа Workflow Kit:</p>
+      <pre><code>## Правила слоя 3
+Не выполнять без явного одобрения человека:
+- merge в main
+- deployment
+- изменения в config и secrets
+- destructive commands
+- внешние write-actions</code></pre>
+      <p>Это снимает двусмысленность. У агента нет пространства для «я подумал, что тут, наверное, можно»: high-risk упирается в человека. Это не недоверие к инструменту, а инженерная дисциплина. Никто не считает унизительным, что релиз подписывает ответственный инженер, а не shell-скрипт.</p>
+      <p>На этом слое важно иметь <strong>владельца зоны</strong>. Задели <code>payments/</code>, <code>pricing/</code> или общий конфиг — решает конкретный человек или роль, а не абстрактный «кто-нибудь из команды». Иначе коллективная безответственность: все участвовали, никто ничего не разрешал.</p>
+    </section>
+
+    <section>
+      <h2>6. Hooks помогают, но не одобряют</h2>
+      <p>Когда в workflow много автоматизации, hooks легко переоценить. Они напомнят про тесты, отформатируют, заблокируют опасную команду, добавят контекст, запустят проверки. После пары удач возникает чувство: «Теперь workflow сам себя охранит». Это ложная безопасность.</p>
+      <p>Хорошая модель — hooks как помощники на проходной. Они подсветят проблему, не пустят очевидно плохое действие, вовремя подадут сигнал. Но инженерное решение за команду не принимают. Hook не знает бизнес-контекст, не несёт ответственность за merge и не должен одобрять high-risk шаг только потому, что формальные признаки зелёные.</p>
+      <p>В multi-agent это особенно важно. Hook блокирует запись в <code>payments/</code> — замечательно. Но если изменение всё-таки допустимо, кто решит, что его можно проводить? Не hook. Человек на Layer 3. CI прошёл — значит можно merge? Не всегда: возможно, параллельный трек готовит конфликтующий выпуск; возможно, владелец домена ещё не смотрел diff; возможно, риск технически валидный, но продуктово сомнительный.</p>
+      <div class="callout">Hook может остановить, но не может одобрить.</div>
+      <p>Пытаясь стать «маленьким начальником», автоматизация превращается либо в помеху, либо в фальшивое чувство безопасности.</p>
+    </section>
+
+    <section>
+      <h2>7. Checkpoints живут в артефактах, не в голове</h2>
+      <p>В первых попытках построить автономный workflow всю систему контроля держат в голове: «Мы же знаем: читаем план, потом diff, ждём CI, осторожно merge». Пока один трек и один человек — работает. С несколькими workstreams память начинает предавать. Поэтому checkpoints и gates превращаем в артефакты.</p>
+      <p>Для текущего уровня удобен <code>parallel-session-log.md</code>: фиксируем не только треки, но и какие слои review реально сработали.</p>
+      <pre><code># parallel-session-log.md
+Track: feature/checkout-refactor
+Layer 1: plan approved, diff reviewed
+Layer 2: tests/lint/build green
+Layer 3: merge paused until promo owner review
+Decision: split PR, cherry-pick tests first</code></pre>
+      <p>Откройте лог в любой момент и не вспоминайте, а видьте: где был человеческий checkpoint, где сработал quality gate, где решение отложили, где приняли.</p>
+      <p>Рядом имеет смысл держать <code>CHECKPOINTS.md</code> для команды, чтобы общие правила не зависели от памяти конкретного разработчика. Разделение то же, что для handoff-контракта: policy-версия <code>CHECKPOINTS.md</code> живёт в Workflow Kit, а фактическое прохождение трека через checkpoints фиксирует runtime-лог рядом с проектом.</p>
+      <p>Три слоя в одной картине:</p>
+      <ul>
+        <li>Layer 1 ловит ошибку за минуту, пока она дешёвая;</li>
+        <li>Layer 2 безэмоционально режет то, что не прошло тесты, сборку и no-secrets scan;</li>
+        <li>Layer 3 оставляет человеку решения, где цена ошибки выше цены паузы;</li>
+        <li>hook может остановить, но не одобрить.</li>
+      </ul>
+      <p>Автономность перестаёт быть ставкой «а вдруг пронесёт»: она ограничена там, где риск реальный, и свободна там, где ошибка дешёвая.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Автономность без checkpoints — отложенный хаос.</li>
+        <li>Checkpoint отвечает «кто принимает решение»; quality gate — «что должно пройти».</li>
+        <li>3-layer review: локальный review, CI/quality gates, человеческое одобрение.</li>
+        <li>Layer 1 дешёвый: plan approved, scope, diff review, targeted checks.</li>
+        <li>Layer 2 детерминированный: tests, lint, build, types, smoke, no-secrets.</li>
+        <li>AI review дополняет deterministic checks, а не заменяет их.</li>
+        <li>Layer 3 — merge, deploy, config/secrets, destructive commands, внешние write-actions.</li>
+        <li>У high-risk зоны должен быть конкретный владелец.</li>
+        <li>Hook может остановить, но не может одобрить.</li>
+        <li>Checkpoints и gates фиксируются в <code>CHECKPOINTS.md</code> и runtime-логе, а не в памяти.</li>
+        <li><code>parallel-session-log.md</code> показывает, какие слои review реально сработали.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> спроектировать 3-layer review для учебной задачи с двумя треками и зафиксировать checkpoints в артефактах.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>CHECKPOINTS.md</code>. Опишите Layer 1, Layer 2 и Layer 3 для задачи checkout + promo.</li>
+        <li>Для Layer 1 перечислите checkpoints: plan approved, scope confirmed, diff reviewed, targeted checks. Укажите, кто участвует и что является evidence.</li>
+        <li>Для Layer 2 задайте минимум gates: tests, build, lint/types, smoke, no-secrets. Отметьте, какие blocking, а какие non-blocking.</li>
+        <li>Для Layer 3 перечислите действия, требующие человека: merge в main, deploy, config/secrets, destructive commands, внешние write-actions. Назначьте владельца зоны.</li>
+        <li>Заполните <code>parallel-session-log.md</code> для двух треков: какие Layer 1/2/3 прошли, где merge paused, какое решение принято. Проверьте, что ни один high-risk шаг не одобрен только hook’ом или CI.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> заполните артефакты вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>CHECKPOINTS.md</code> есть все три слоя и их участники.</li>
+        <li>Layer 1 содержит plan, scope, diff и targeted checks.</li>
+        <li>Layer 2 содержит deterministic gates и разделение blocking/non-blocking.</li>
+        <li>Layer 3 содержит merge, deploy, config/secrets, destructive и внешние write-actions.</li>
+        <li>У рискованной зоны есть конкретный владелец.</li>
+        <li>В <code>parallel-session-log.md</code> видно, какие checkpoints прошли и где решение отложено.</li>
+        <li>Hook/CI не представлены как финальное одобрение.</li>
+        <li>Нет реальных секретов и опасных действий.</li>
+      </ul>
+    </section>
+
+    <footer>16 уровень · лекция 4. Дешёвое ловим локально, детерминированное — gates, дорогое — человеком. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level16.lecture04" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

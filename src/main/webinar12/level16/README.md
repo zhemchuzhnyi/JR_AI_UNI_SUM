@@ -7,6 +7,7 @@
 - [Лекция 1 — Worktree workstreams: запуск и cleanup](lecture1/index.html)
 - [Лекция 2 — Agent pipeline: артефакты между этапами](lecture2/index.html)
 - [Лекция 3 — Конфликты и стратегия слияния треков](lecture3/index.html)
+- [Лекция 4 — 3-layer review и human checkpoints](lecture4/index.html)
 
 ## Практика вебинара
 
