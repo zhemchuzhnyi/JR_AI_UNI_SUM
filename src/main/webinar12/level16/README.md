@@ -5,6 +5,7 @@
 ## Лекции
 
 - [Лекция 1 — Worktree workstreams: запуск и cleanup](lecture1/index.html)
+- [Лекция 2 — Agent pipeline: артефакты между этапами](lecture2/index.html)
 
 ## Практика вебинара
 

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Agent pipeline: артефакты между этапами — evidence_map, plan, changed_files, test_output, risk_list, AGENT_HANDOFF_CONTRACT и recoverability.">
+  <title>Claude Code — 16 уровень, лекция 2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture1/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Agent pipeline</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">16 уровень · лекция 2</div>
+    </header>
+
+    <div class="lead">
+      В pipeline ценность не в том, кто работает на этапе, а в том, что остаётся после него. Артефакт переживает сессию, перезапуск и смену контекста: evidence_map, plan, diff, test_output, risk_list.
+    </div>
+
+    <section>
+      <h2>1. Pipeline начинается с артефактов, не с агентов</h2>
+      <p>Когда вы впервые слышите фразу agent pipeline, легко представить цепочку умных существ: один исследует, второй планирует, третий пишет код, четвёртый тестирует. Почти стартап-презентация на кофеине. Только ценность pipeline не в том, кто работает на этапе, а в том, что остаётся после этапа.</p>
+      <p>Представьте эстафету. Если бегуны кричат друг другу «я почти добежал, лови идею» — спорт кончится травмпунктом. Эстафета работает потому, что есть палочка. В pipeline такая палочка — <strong>артефакт</strong>. Он переживает автора, сессию, перезапуск, смену контекста и ваше состояние после второй чашки кофе.</p>
+      <p>Разница на практике:</p>
+      <ul>
+        <li>researcher написал в чат «проблема где-то в расчёте суммы, глянь в checkout» — planner получил не вход, а намёк;</li>
+        <li>researcher вернул <code>evidence_map.md</code> с точными файлами, наблюдениями и неясностями — planner работает с фактами.</li>
+      </ul>
+      <pre><code>TASK_SPEC.md
+  → evidence_map.md
+  → plan.md
+  → diff + changed_files.md
+  → test_output.md
+  → risk_list.md
+  → parallel-session-log.md</code></pre>
+      <p>Чтобы файлы не выглядели россыпью одинаковых markdown-артефактов, полезна карта:</p>
+      <ul>
+        <li><strong>Workflow Kit</strong> хранит шаблоны и правила, например <code>AGENT_HANDOFF_CONTRACT.md</code>;</li>
+        <li><strong>рядом с проектом или треком</strong> живут контрольные файлы: контракт трека, <code>parallel-session-log.md</code>, иногда <code>metrics.md</code>;</li>
+        <li><strong>внутри трека</strong> этапы возвращают свои артефакты: <code>evidence_map.md</code>, <code>plan.md</code>, <code>changed_files.md</code>, <code>test_output.md</code>, <code>risk_list.md</code>;</li>
+        <li><strong>если треков несколько</strong>, поверх появляется roll-up-сводка — верхний слой наблюдаемости, а не обязательный файл на каждый шаг.</li>
+      </ul>
+      <p>Важная граница: один трек может включать несколько handoff подряд. Отдельный worktree нужен для независимого параллельного трека, а не для каждого этапа pipeline.</p>
+      <p>В схеме нигде не сказано, кто делает шаг: subagent, отдельная сессия, человек, reviewer-agent или вы сами. Pipeline определяет не набор актёров, а договорённость о входе и выходе каждого этапа.</p>
+      <div class="callout">«У нас pipeline researcher → planner → implementer» — ещё театр. «После исследования всегда есть evidence_map.md, после планирования — plan.md, после реализации — diff и список файлов» — уже инженерия.</div>
+    </section>
+
+    <section>
+      <h2>2. Признаки хорошего handoff-артефакта</h2>
+      <p>Формально записка «всё ок» — тоже артефакт. Только бесполезный. Хороший handoff достаточно короткий, чтобы его читали, и достаточно полный, чтобы следующий этап не начинал расследование заново.</p>
+      <p>Пять вопросов к артефакту:</p>
+      <table>
+        <thead><tr><th>Вопрос</th><th>Зачем он нужен следующему этапу</th></tr></thead>
+        <tbody>
+          <tr><td>Какова цель текущего этапа?</td><td>Чтобы понимать, что именно пытались сделать, а не угадывать замысел автора</td></tr>
+          <tr><td>Что было входом?</td><td>Чтобы не строить выводы на воздухе и при необходимости повторить шаг</td></tr>
+          <tr><td>Какой конкретный результат получен?</td><td>Чтобы этап можно было принять или отклонить</td></tr>
+          <tr><td>Что осталось неясным?</td><td>Чтобы uncertainty не превращалась в скрытую ошибку</td></tr>
+          <tr><td>Какой следующий шаг ожидается?</td><td>Чтобы pipeline не зависал на фразе «ну, дальше сами разберутся»</td></tr>
+        </tbody>
+      </table>
+      <p>Минимальный handoff:</p>
+      <pre><code># handoff.md
+Этап: исследование
+Вход: TASK_SPEC.md, лог падения checkout
+Выход: evidence_map.md
+Неясности: порядок округления для multi-currency
+Следующий шаг: planner готовит plan.md</code></pre>
+      <p>Файл маленький, но полезный: откуда информация, что на выходе, где автор не уверен. Неясности особенно важны. Не зафиксируете — они не исчезнут, а тихо переедут в следующий этап и всплывут сломанным тестом или странным diff.</p>
+      <table>
+        <thead><tr><th>Плохо</th><th>Хорошо</th></tr></thead>
+        <tbody>
+          <tr><td>«Проблема где-то в checkout»</td><td>«Проблемная зона: <code>CartTotal.java</code>, <code>PromoEngine.java</code>, <code>TaxRules.java</code>»</td></tr>
+          <tr><td>«Вроде всё сделал»</td><td>«Изменены 2 файла, добавлен 1 regression test, diff — 86 строк»</td></tr>
+          <tr><td>«Тесты норм»</td><td>«Прогнана команда <code>./gradlew test --tests "*Checkout*"</code>; результат — pass»</td></tr>
+          <tr><td>«Есть риски»</td><td>«Риск: multi-currency rounding, нужна ручная проверка заказа с купоном и НДС»</td></tr>
+        </tbody>
+      </table>
+      <p>Следующий этап получает не пересказ работы, а её компактный слепок. Не эмоцию, а материал.</p>
+    </section>
+
+    <section>
+      <h2>3. Pipeline на задаче Commerce OS</h2>
+      <p>В checkout баг: после промокода и НДС итоговая сумма в некоторых multi-currency заказах округляется неправильно. Расчёты любят мстить ночью и в продакшене.</p>
+      <table>
+        <thead><tr><th>Этап</th><th>Что получает на вход</th><th>Что обязан вернуть</th></tr></thead>
+        <tbody>
+          <tr><td>Исследование</td><td><code>TASK_SPEC.md</code>, логи, affected files</td><td><code>evidence_map.md</code></td></tr>
+          <tr><td>Планирование</td><td><code>evidence_map.md</code></td><td><code>plan.md</code></td></tr>
+          <tr><td>Реализация</td><td><code>plan.md</code></td><td>diff + <code>changed_files.md</code></td></tr>
+          <tr><td>Проверка</td><td>diff, список файлов, тестовые команды</td><td><code>test_output.md</code></td></tr>
+          <tr><td>Ревью</td><td>diff, <code>test_output.md</code>, scope задачи</td><td><code>risk_list.md</code></td></tr>
+          <tr><td>Человеческое решение</td><td>весь пакет артефактов</td><td><code>parallel-session-log.md</code></td></tr>
+        </tbody>
+      </table>
+      <p>Исследовательский этап не должен возвращать роман про архитектуру — ему достаточно фактов:</p>
+      <pre><code># evidence_map.md
+Проблемная зона:
+- src/checkout/CartTotal.java
+- src/promo/PromoEngine.java
+- src/tax/TaxRules.java
+Неясность: порядок скидки и НДС в multi-currency</code></pre>
+      <p>Planner строит план поверх найденной карты:</p>
+      <pre><code># plan.md
+Цель: исправить расчёт суммы без смены публичного API
+Шаг 1: добавить regression test на rounding
+Шаг 2: поправить порядок вызовов в CartTotal
+Вне scope: UI промокодов и payments</code></pre>
+      <p>Implementer не пишет поэму «я немного упростил код». Нужен конкретный выход:</p>
+      <pre><code># changed_files.md
+Изменены:
+- src/checkout/CartTotal.java
+- src/test/checkout/CheckoutVatTest.java
+Не изменялись: payments, orders, promotions UI</code></pre>
+      <p>Tester возвращает не настроение, а результат проверки. Упавшая проверка — тоже хороший output:</p>
+      <pre><code># test_output.md
+Команда: ./gradlew test --tests "*Checkout*"
+Результат: fail
+Сломался тест: CheckoutVatTest.roundsHalfUp
+Вывод: нужно уточнить правило округления</code></pre>
+      <p>Reviewer смотрит на изменения как на риск-пакет:</p>
+      <pre><code># risk_list.md
+Высокий риск: multi-currency checkout
+Средний риск: старый promo flow
+Нужна ручная проверка: заказ с купоном и НДС
+Diff читаемый: да</code></pre>
+      <p>Tester не перечитывает весь диалог реализации. Reviewer не гадает, какие тесты «точно должны были прогонять». Человек открывает пакет артефактов и видит путь от исследования к изменению.</p>
+    </section>
+
+    <section>
+      <h2>4. Шаблон AGENT_HANDOFF_CONTRACT.md</h2>
+      <p>Когда один и тот же тип задач повторяется, команде надоедает каждый раз объяснять, что вернёт tester, что делает reviewer и где остановится implementer. В Workflow Kit это фиксируют один раз.</p>
+      <p>Важно различать два уровня:</p>
+      <ul>
+        <li><code>AGENT_HANDOFF_CONTRACT.md</code> живёт в Workflow Kit и задаёт <strong>форму</strong> handoff;</li>
+        <li><code>evidence_map.md</code>, <code>plan.md</code>, <code>test_output.md</code> и запись решения в <code>parallel-session-log.md</code> живут рядом с workstream и содержат <strong>содержимое</strong> handoff.</li>
+      </ul>
+      <p>Шаблон и экземпляр — не одно и то же.</p>
+      <pre><code># AGENT_HANDOFF_CONTRACT.md
+Роль: tester
+Берёт: plan.md, changed_files.md
+Возвращает: test_output.md
+Стоп-условие: есть команда проверки и её итог
+Запрещено: менять production-код</code></pre>
+      <p>Шаблон полезен с двух сторон. Он делает роли скучными — в инженерии это комплимент: tester не «думает как тестировщик», а берёт вход, возвращает выход и останавливается в точке. И защищает от scope creep: полез tester в production-код — не «он же хотел помочь», а нарушение контракта.</p>
+      <p>Такой же шаблон можно сделать для planner, reviewer или documenter. Этап не обязан совпадать с отдельным агентом. Один человек сыграет planner и reviewer, один subagent выполнит исследование, свежая сессия выступит reviewer с новым контекстом. Handoff-контракт полезен независимо от исполнителя.</p>
+    </section>
+
+    <section>
+      <h2>5. Артефакты делают pipeline проверяемым</h2>
+      <p>Artifact-driven pipeline можно остановить, осмотреть и продолжить без коллективного гипноза. Этап упал — не надо проходить весь путь заново. Возвращаетесь к последнему хорошему артефакту и идёте дальше. Это <strong>recoverability</strong>.</p>
+      <p>Если tester вернул провал, без артефактов начинается археология: что меняли, какой был план, откуда гипотеза про rounding? С <code>plan.md</code>, <code>changed_files.md</code> и <code>test_output.md</code> место поломки видно почти сразу.</p>
+      <p>Короткий статус-файл уже спасает полчаса:</p>
+      <pre><code>этап: tester
+вход: plan.md@v2
+команда: ./gradlew test --tests "*Checkout*"
+результат: fail
+следующий_шаг: вернуть в planning
+причина: неясно правило округления</code></pre>
+      <p>Planner получает не «что-то там упало», а структурированный возврат: исследование можно не повторять, сломалась конкретная гипотеза про округление, следующий шаг известен.</p>
+      <p>Проверяемость работает похожим образом. Reviewer или человек читает рабочий набор результатов, а не 200 сообщений сессии. Артефакт — не только handoff, но и фильтр шума: выносит суть этапа наружу и оставляет промежуточное за кадром.</p>
+    </section>
+
+    <section>
+      <h2>6. Pipeline без бумажного завода</h2>
+      <p>После разговоров про артефакты возникает реакция: «Теперь на каждый чих десять markdown-файлов». Нет. Так вы построите не pipeline, а филиал бюрократического ада с расширением <code>.md</code>. Хороший pipeline минимален — ровно столько артефактов, чтобы этапы были понятны и передаваемы.</p>
+      <p>Не каждый шаг заслуживает файла, но каждый рискованный переход ответственности заслуживает handoff. Меняете один очевидный файл — хватит краткой заметки и diff. Multi-file change, несколько ролей, отдельные tester и reviewer — без явных артефактов всё расползётся.</p>
+      <table>
+        <thead><tr><th>Ситуация</th><th>Что обычно достаточно</th></tr></thead>
+        <tbody>
+          <tr><td>Маленький fix в одном файле</td><td>краткая handoff-note + diff</td></tr>
+          <tr><td>Изменение в нескольких файлах</td><td><code>evidence_map.md</code>, <code>plan.md</code>, <code>test_output.md</code></td></tr>
+          <tr><td>Неясное исследование</td><td>отдельный <code>evidence_map.md</code> с open questions</td></tr>
+          <tr><td>Повторяемый командный workflow</td><td>шаблон в <code>AGENT_HANDOFF_CONTRACT.md</code></td></tr>
+        </tbody>
+      </table>
+      <p>Не дублируйте одно и то же в трёх местах. Риск уже в <code>risk_list.md</code> — не пересказывайте его абзацем в <code>parallel-session-log.md</code>, сошлитесь на риск-пакет и зафиксируйте решение. Список файлов уже в <code>changed_files.md</code> — не копируйте его в test output. Пусть каждый артефакт отвечает за свой кусок правды.</p>
+      <p>Pipeline нужен не для того, чтобы впечатлить сложностью. Он нужен, чтобы следующий этап честно сказал: «Понимаю, что получил, могу это проверить и знаю, что делать дальше».</p>
+      <div class="callout">Не кто работает на этапе, а что остаётся после него — вот что превращает цепочку агентов в pipeline.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Pipeline начинается с артефактов, а не с агентов.</li>
+        <li>Артефакт переживает сессию, перезапуск и смену контекста.</li>
+        <li>Хороший handoff отвечает: цель, вход, результат, неясности, следующий шаг.</li>
+        <li>Неясности нужно фиксировать, иначе они переедут в следующий этап скрытой ошибкой.</li>
+        <li>Типовой pipeline: <code>TASK_SPEC.md</code> → <code>evidence_map.md</code> → <code>plan.md</code> → diff/<code>changed_files.md</code> → <code>test_output.md</code> → <code>risk_list.md</code> → <code>parallel-session-log.md</code>.</li>
+        <li><code>AGENT_HANDOFF_CONTRACT.md</code> задаёт форму handoff, а файлы трека — его содержимое.</li>
+        <li>Handoff-контракт защищает от scope creep и делает роли предсказуемыми.</li>
+        <li>Артефакты дают recoverability: возвращаетесь к последнему хорошему результату, а не начинаете заново.</li>
+        <li>Артефакт — фильтр шума, а не дублирование всего диалога.</li>
+        <li>Не каждый шаг требует файла, но каждый рискованный переход ответственности — handoff.</li>
+        <li>Не дублируйте риск, список файлов и решение в трёх артефактах.</li>
+        <li>Не кто работает на этапе, а что остаётся после него.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> собрать handoff-пакет для учебного checkout-бага и проверить, что каждый этап передаёт следующий артефакт, а не пересказ.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте папку <code>handoff-checkout/</code> и файл <code>TASK_SPEC.md</code>: баг с округлением итоговой суммы после промокода и НДС, scope <code>src/checkout/*</code>, out-of-scope <code>payments/</code>.</li>
+        <li>Напишите пять артефактов: <code>evidence_map.md</code>, <code>plan.md</code>, <code>changed_files.md</code>, <code>test_output.md</code>, <code>risk_list.md</code>. Используйте только вымышленные файлы и результаты; не выдавайте симуляцию за реальный тест.</li>
+        <li>Для каждого артефакта ответьте на пять вопросов handoff: цель, вход, результат, неясности, следующий шаг. Уберите пересказ эмоций и оставьте проверяемые факты.</li>
+        <li>Добавьте фрагмент <code>AGENT_HANDOFF_CONTRACT.md</code> для tester: берёт <code>plan.md</code> и <code>changed_files.md</code>, возвращает <code>test_output.md</code>, не меняет production-код.</li>
+        <li>Соберите <code>parallel-session-log.md</code> с решением <code>accept</code>, <code>split</code> или <code>reject</code> и ссылками на артефакты. Проверьте recoverability: если tester упал, какой последний артефакт берём и с какого шага продолжаем.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> соберите пакет вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li><code>TASK_SPEC.md</code> содержит цель, scope и out-of-scope.</li>
+        <li>Пять артефактов созданы и не дублируют друг друга.</li>
+        <li>В каждом handoff есть вход, выход, неясности и следующий шаг.</li>
+        <li><code>test_output.md</code> содержит команду и результат, а не «тесты норм».</li>
+        <li><code>AGENT_HANDOFF_CONTRACT.md</code> задаёт роль tester, вход, выход, стоп-условие и запрет на production-код.</li>
+        <li><code>parallel-session-log.md</code> содержит явное решение и ссылки на evidence.</li>
+        <li>Нет реальных секретов и выдуманных гарантий.</li>
+        <li>Если Claude Code недоступен, пакет собран вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>16 уровень · лекция 2. Pipeline — это эстафетная палочка-артефакт, а не цепочка впечатляющих агентов. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level16.lecture02" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
