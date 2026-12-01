@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Метрики пользы AI-workflow: скорость, качество, стоимость и rework; metrics.md, metric-to-action, parallel-session-log и честный verdict.">
+  <title>Claude Code — 16 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">AI-workflow metrics</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">16 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      «Стало быстрее» — ощущение, а не факт. Польза workflow измеряется по четырём осям: скорость, качество, стоимость и rework. Числа превращаются в действие только через metrics.md и честный verdict.
+    </div>
+
+    <section>
+      <h2>1. Ощущение «стало быстрее» обманывает</h2>
+      <p>Запустив первый серьёзный AI-workflow, легко влюбиться в процесс: что-то бежит параллельно, капают логи, агент бодро рапортует о прогрессе. Но ощущение скорости и реальная польза — разные вещи. Получили за два часа красивый diff, а потом день разгребали последствия? Ускорения нет.</p>
+      <p>Полезно держать схему:</p>
+      <pre><code>Сигнал → Метрика → Интерпретация → Действие</code></pre>
+      <ul>
+        <li>сигнал сам по себе ничего не значит;</li>
+        <li>метрика без интерпретации — просто число;</li>
+        <li>интерпретация без действия — музей бесполезной аналитики.</li>
+      </ul>
+      <p>Система начинается там, где вы говорите: «Выросло число semantic conflicts — режем параллельность и делим ownership мельче».</p>
+      <p>Здесь появляется <strong>наблюдаемость workflow</strong>. После трека вы не тянете «ну вроде удобно было», а перечисляете:</p>
+      <ul>
+        <li>сколько ушло времени до первого плана;</li>
+        <li>сколько было итераций;</li>
+        <li>насколько вырос diff;</li>
+        <li>сколько ручных правок внесли за агентом;</li>
+        <li>были ли конфликты;</li>
+        <li>пришлось ли переделывать после merge.</li>
+      </ul>
+      <p>Есть ответы — управляете системой; нет — обсуждаете впечатления.</p>
+      <div class="callout">Нет артефактов между агентами и метрик поверх них — значит, у вас не pipeline, а беседа с компьютером.</div>
+    </section>
+
+    <section>
+      <h2>2. Четыре оси: скорость, качество, цена, rework</h2>
+      <p>Чтобы не утонуть в случайных числах, смотрите на workflow по четырём осям. Стоит одной поехать — красивый pipeline начинает жрать время, нервы и репутацию.</p>
+      <table>
+        <thead><tr><th>Ось</th><th>О чём вопрос</th><th>На что смотрим</th><th>Тревожный сигнал</th></tr></thead>
+        <tbody>
+          <tr><td>Скорость</td><td>Стали ли мы двигаться быстрее?</td><td>время до первого плана, до рабочего diff, до состояния «можно отдавать на review»</td><td>параллельность есть, а времени уходит столько же или больше</td></tr>
+          <tr><td>Качество</td><td>Стал ли результат надёжнее?</td><td>тесты, CI, замечания review, число итераций, ручные исправления</td><td>всё быстро, но review и CI ловят кучу проблем</td></tr>
+          <tr><td>Стоимость</td><td>Сколько workflow реально стоит?</td><td>объём использования, шум в сессиях, overhead от плагинов и агентов</td><td>тратим много, а пользы почти не добавилось</td></tr>
+          <tr><td>Переделка</td><td>Не пришлось ли потом чинить «ускорение»?</td><td>rollback, extra PR, post-merge fixes, повторная работа</td><td>выигрыш на старте съедается правками после merge</td></tr>
+        </tbody>
+      </table>
+      <p>Скорость обманывает чаще всех. Первый план родился за пять минут — а до рабочего diff вы ползли два часа через четыре раунда. Меряйте её не одной точкой, а тремя: time to first plan, time to working diff, time to PR-ready state.</p>
+      <p>Качество — не только «все тесты зелёные»: агент быстро написал код, а reviewer вычистил половину — работу отложили на потом. Стоимость тоже шире токенов: шум в диалогах, лишние плагины и агенты, поддержка артефактов. Завели ради одного изменения трёх агентов, два плагина и четыре файла handoff ради пяти минут — переусложнили.</p>
+      <div class="callout">Rework — самая честная ось. Откатили в пятницу кусок, который во вторник считали быстрым успехом? Это диагноз плохого процесса.</div>
+    </section>
+
+    <section>
+      <h2>3. Источники сигналов вместо памяти</h2>
+      <p>Первая ошибка в метриках очень человеческая: люди вспоминают, как оно «примерно было». После насыщенного дня вы запомните яркое, а не точное. Источники должны быть приземлёнными.</p>
+      <ol>
+        <li><strong>Логи сессий и handoff-артефакты</strong> — когда появился первый план, сколько было итераций, какие stop conditions срабатывали, сколько раз workflow возвращали назад.</li>
+        <li><strong>Git</strong> — commits, diff size, число изменённых файлов, частота cherry-pick или revert.</li>
+        <li><strong>Тесты и CI</strong> — зелёный ли pipeline, сколько падений и на каком шаге.</li>
+        <li><strong>Review notes</strong> — сколько замечаний оказалось существенными, сколько правили вручную, сколько вернуло трек на доработку.</li>
+      </ol>
+      <p>Базовые сигналы по одному треку:</p>
+      <pre><code>git log --oneline main..HEAD
+git diff --stat main
+./gradlew test --tests "*Checkout*"</code></pre>
+      <p>Команды не скажут всё на свете, но дают костяк: темп, масштаб и стоимость review, качество именно этой зоны.</p>
+      <p>Снимайте сигналы по одному workstream, а не пытайтесь оценить сразу неделю целиком: один трек был отличным, второй провальным, а средняя температура по больнице ничего не объяснит. Один трек — один набор чисел — один verdict — один вывод для Workflow Kit.</p>
+      <p>Артефакты pipeline дают материал для наблюдаемости, а checkpoints и quality gates — опорные точки для стабильного снятия сигналов. Метрики не из воздуха: они вырастают из уже внедрённой дисциплины.</p>
+    </section>
+
+    <section>
+      <h2>4. Артефакт metrics.md и его поля</h2>
+      <p>Если метрики не фиксировать письменно, они превращаются в мифологию команды: кто-то скажет, что «тот трек был идеальный», хотя там было три итерации и один semantic conflict.</p>
+      <p>Шаблон живёт в Workflow Kit, а сам <code>metrics.md</code> — рядом с треком:</p>
+      <pre><code># metrics.md
+Track: feature/checkout-refactor
+time_to_first_plan: 12m
+time_to_working_diff: 1h45m
+iterations: 4
+tests_pass: 27/27
+ci_pass: yes
+diff_size: 184 LOC
+conflicts: 1 semantic, resolved via cherry-pick
+manual_corrections: 6 lines
+rework_after_merge: 0
+cost_signal: medium
+verdict: advanced workflow justified</code></pre>
+      <p>Файл короткий и отвечает на один вопрос: «Стоил ли этот advanced workflow усилий?» — не словами, а наблюдаемыми фактами.</p>
+      <ul>
+        <li><code>time_to_first_plan</code> показывает, насколько быстро система среагировала.</li>
+        <li><code>time_to_working_diff</code> полезнее: отделяет быстрый красивый план от реальной работы.</li>
+        <li>Много <code>iterations</code> — слабый task spec, плохо нарезанный ownership или слишком широкая свобода инструментов.</li>
+        <li><code>diff_size</code> помогает понять стоимость review: хороший код тяжело проверять, если он разросся.</li>
+        <li><code>manual_corrections</code> возвращает человека в картину: агент сделал 95%, но оставшиеся 5% могут быть самыми рискованными.</li>
+        <li><code>cost_signal</code> лучше держать в грубых корзинах <code>low</code>, <code>medium</code>, <code>high</code>: высокая стоимость при низкой пользе — плохо, умеренная при сильном выигрыше — допустимо.</li>
+      </ul>
+      <p>Самое важное поле — <code>verdict</code>. Оно опирается на всё записанное выше и является инженерным решением: да, паттерн можно повторять; нет, этот способ параллельности лишний; да, рабочий, но после донастройки reviewer-agent.</p>
+    </section>
+
+    <section>
+      <h2>5. Связка «метрика → действие»</h2>
+      <p>Самая скучная судьба метрики — быть записанной и забытой. Спасает короткая связка «что означает сигнал и что делаем дальше». Это <code>metric → action logic</code> — набор правил против споров по кругу.</p>
+      <pre><code># metric_to_action.md
+too_many_conflicts -&gt; reduce parallelism / re-split ownership
+huge_diff -&gt; decompose task / split PR
+repeated_iteration_failures -&gt; improve task spec / start fresh session
+high_cost_low_value -&gt; fewer agents / less context / drop plugin
+many_false_positives -&gt; tune reviewer checklist
+missed_issues_post_merge -&gt; strengthen tests and review gates</code></pre>
+      <p>Запись кажется банальной, но в ней взрослая мысль: метрика не живёт сама по себе. Много конфликтов чинится не ещё одним merge tool, а уменьшением параллельности; огромный diff требует не reviewer-agent, а мелкой декомпозиции.</p>
+      <p>Число не скажет, что сломалось, но подскажет, куда смотреть:</p>
+      <ul>
+        <li>резко вырос <code>manual_corrections</code> — может, reviewer стал строже, а может, task spec расплылся;</li>
+        <li><code>time_to_first_plan</code> маленький, а <code>time_to_working_diff</code> и <code>iterations</code> большие — workflow красиво стартует, но плохо доезжает;</li>
+        <li>high cost иногда лечат выкидыванием агентной части, но если rework нулевой, качество высокое и скорость реально выигрывает — проблема, возможно, в лишнем плагине или тяжёлом reviewer stage.</li>
+      </ul>
+      <p><code>metric → action logic</code> — не грубая дубинка, а набор маршрутов: симптом → круг причин → одна поменянная часть → новое измерение.</p>
+    </section>
+
+    <section>
+      <h2>6. Сводный журнал parallel-session-log.md</h2>
+      <p>Отдельный <code>metrics.md</code> полезен для каждого трека, но история на нём не кончается. Треков несколько — нужна сводная секция в <code>parallel-session-log.md</code>.</p>
+      <pre><code># parallel-session-log.md
+Date: 2026-05-19
+Треки:
+1) feature/checkout-refactor -&gt; merged
+2) feature/promo-discount -&gt; rejected
+3) chore/dep-bump-spring -&gt; merged
+Конфликты:
+- 1 semantic: checkout vs promo
+Checkpoints: L1 x3, L2 x3, L3 x2
+Метрики:
+checkout-refactor -&gt; justified
+promo-discount -&gt; net negative
+dep-bump-spring -&gt; justified</code></pre>
+      <p>Файл связывает всё вместе и показывает не только успехи, но и отклонённые треки. Команды часто документируют только то, что вошло в main, и забывают: отклонённый трек тоже произвёл знания. Он мог доказать, что ownership нарезан неудачно или что dependency bump нельзя вести параллельно с refactor в том же модуле. Не попадёт в журнал — потеряете половину пользы эксперимента.</p>
+      <p>Именно здесь видно, почему <code>rework after merge</code> считают самой честной метрикой. Трек <code>feature/promo-discount</code> мог выглядеть красиво: хороший план, симпатичный diff, часть тестов прошла. Но <code>net negative</code> по итогам — система честно признаёт: путь стоил дороже, чем дал. Без этой честности сложная оркестрация живёт по принципу «раз уже сделали, значит, надо считать успехом».</p>
+      <p>Метрики надо читать в связке, а не по одной оси. Быстрое время до diff не отменяет провал по rework, низкая стоимость не оправдывает плохое качество. И наоборот: умеренно высокая стоимость приемлема при нулевой переделке, небольшом diff и реальном росте скорости и качества. Формулы нет — есть вкус: не жертвовать всей системой ради одной цифры.</p>
+      <p>Итог уровня: четыре оси, <code>metrics.md</code> с честным verdict, связка «метрика → действие» превращают вопрос «нравится ли мне этот workflow» в проверяемый ответ «окупился он или нет».</p>
+      <ul>
+        <li>Журнал показывает нулевой rework, растущую скорость и оправданный verdict — паттерн можно повторять и дошлифовывать.</li>
+        <li>Показывает слабый выигрыш, высокий rework и лишние конфликты — это не провал эксперимента, а его результат: конкретную задачу дешевле вести обычным ходом.</li>
+      </ul>
+      <div class="callout">Параллельность, worktrees и agent pipelines — не default-режим, а инструмент, который вы умеете запустить и измерить. Включаете там, где числа говорят «да».</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Ощущение скорости не равно пользе.</li>
+        <li>Схема: сигнал → метрика → интерпретация → действие.</li>
+        <li>Нет артефактов и метрик поверх них — нет pipeline, есть беседа.</li>
+        <li>Четыре оси: скорость, качество, стоимость, rework.</li>
+        <li>Скорость меряется до первого плана, до рабочего diff и до PR-ready.</li>
+        <li>Rework — самая честная метрика.</li>
+        <li>Источники: session logs/handoff, Git, tests/CI, review notes.</li>
+        <li>Один workstream — один набор чисел — один verdict.</li>
+        <li><code>metrics.md</code> содержит время, итерации, тесты, diff, конфликты, ручные правки, rework и verdict.</li>
+        <li><code>metric → action</code> превращает число в конкретное изменение workflow.</li>
+        <li>Сводный <code>parallel-session-log.md</code> включает и принятые, и отклонённые треки.</li>
+        <li>Метрики читаются в связке; нельзя жертвовать системой ради одной цифры.</li>
+        <li>Параллельность включается там, где числа говорят «да».</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> собрать metrics-пакет для двух учебных треков и превратить числа в конкретные действия, а не в общее впечатление.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте два <code>metrics.md</code>: для <code>checkout-refactor</code> и <code>promo-fix</code>. Используйте вымышленные, но правдоподобные значения времени, итераций, diff, тестов, конфликтов, ручных правок и rework.</li>
+        <li>Для каждого трека запишите verdict: <code>justified</code>, <code>net negative</code> или <code>needs tuning</code>. Обоснуйте его числами, а не настроением.</li>
+        <li>Создайте <code>metric_to_action.md</code> с пятью правилами: конфликты, большой diff, повторные итерации, высокая стоимость при низкой пользе, проблемы после merge. Для каждого укажите конкретное действие.</li>
+        <li>Соберите сводный <code>parallel-session-log.md</code>: дата, два трека, конфликты, checkpoints, метрики и verdict. Один трек должен быть отклонён или признан net negative — это нормальный результат.</li>
+        <li>Проверьте, что метрики сняты по одному workstream, а не смешаны в среднюю температуру. Если Claude Code недоступен, заполните артефакты вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> заполните артефакты вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Есть два <code>metrics.md</code> с полями из лекции.</li>
+        <li>Verdict каждого трека опирается на числа.</li>
+        <li><code>metric_to_action.md</code> содержит пять конкретных связок.</li>
+        <li>Сводный журнал включает принятый и отклонённый трек.</li>
+        <li>Метрики не смешаны в одну среднюю.</li>
+        <li>Есть ось rework, а не только скорость.</li>
+        <li>Нет реальных секретов и выдуманных гарантий.</li>
+        <li>Если инструменты недоступны, симуляция явно помечена.</li>
+      </ul>
+    </section>
+
+    <footer>16 уровень · лекция 5. Числа не для отчёта, а для решения: что повторять, что чинить и что выключить. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level16.lecture05" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
