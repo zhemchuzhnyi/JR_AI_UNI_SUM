@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Конфликты и стратегия слияния треков: семантический конфликт, ownership, diff-разбор, accept/reject/cherry-pick/split/revert и conflict log.">
+  <title>Claude Code — 16 уровень, лекция 3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture2/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Merge conflicts</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">16 уровень · лекция 3</div>
+    </header>
+
+    <div class="lead">
+      Git видит конфликт строк, но не понимает бизнес-смысл. Семантический конфликт — это конфликт модели мира: ownership, контрактов и scope. Решение принимают по evidence, а не по красноречию.
+    </div>
+
+    <section>
+      <h2>1. Конфликт — это не всегда конфликт строк</h2>
+      <p>Когда разработчик слышит слово «конфликт», в голове всплывает экран Git с красными маркерами и ручным merge. Образ верный, но узкий. Git — честный бухгалтер: считает строки, файлы и коммиты, но не знает бизнес-смысл, ownership, API-контракты и ваши скрытые предположения. Часть опасных конфликтов он замечает поздно, часть — вовсе.</p>
+      <p>В Commerce OS это видно на стыке checkout и promo: один трек упрощает расчёт итоговой суммы, другой дорабатывает скидки. Оба формально «правильные», а вместе дают дичь — купон применяется дважды, округление плывёт, интеграционный тест падает после merge.</p>
+      <table>
+        <thead><tr><th>Ситуация</th><th>Git заметит проблему</th><th>Что реально сломано</th></tr></thead>
+        <tbody>
+          <tr><td>Два трека редактируют одну строку в <code>CartTotal.java</code></td><td>Да</td><td>Прямой конфликт строк</td></tr>
+          <tr><td>Один трек меняет сигнатуру метода, другой использует старый контракт в соседнем модуле</td><td>Не всегда</td><td>Семантический конфликт, который всплывёт в тестах или рантайме</td></tr>
+          <tr><td>Один трек залез в файлы вне scope и «заодно улучшил» соседний модуль</td><td>Может не заметить</td><td>Конфликт ownership и нарушение договорённостей</td></tr>
+          <tr><td>Один трек зелёный локально, но ломает сценарий другого после объединения</td><td>Нет</td><td>Конфликт предположений, а не строк</td></tr>
+        </tbody>
+      </table>
+      <p>«Git смержил без вопросов» значит только, что он сложил текст. Параллельная разработка ломается не на символах — на смыслах: один трек считает, что налог после скидки, второй — что до. Git не читает ваши мысли.</p>
+      <div class="callout">Конфликт строк — технический симптом. Семантический конфликт — конфликт модели мира: кто владеет областью, какой контракт главный, где кончается чужой scope.</div>
+    </section>
+
+    <section>
+      <h2>2. Кто прав — решает ownership, а не красноречие</h2>
+      <p>Когда два трека расходятся по смыслу, первая реакция новичка: «давайте спросим Claude, какой вариант лучше». Это ловушка. Выберете по красоте ответа — проголосуете не за правильное решение, а за убедительный текст.</p>
+      <p>Спрашивайте не про красоту, а по инженерным критериям:</p>
+      <table>
+        <thead><tr><th>Критерий</th><th>Что спрашиваем</th><th>Почему это важно</th></tr></thead>
+        <tbody>
+          <tr><td>Ownership</td><td>Чей трек отвечает за спорную область кода</td><td>Владелец области лучше понимает её ограничения</td></tr>
+          <tr><td>Scope discipline</td><td>Вышел ли трек за согласованные границы</td><td>Результат вне scope менее надёжен, даже если выглядит полезным</td></tr>
+          <tr><td>Evidence</td><td>Есть ли тесты, логи, небольшой и понятный diff</td><td>Уверенность без evidence ничего не стоит</td></tr>
+          <tr><td>Цена ошибки</td><td>Сколько будет стоить неправильный merge</td><td>Иногда лучше выбрать более скучный, но безопасный вариант</td></tr>
+        </tbody>
+      </table>
+      <p>Шаблон правил удобно держать в Workflow Kit, а запись по треку — в <code>parallel-session-log.md</code>:</p>
+      <pre><code># parallel-session-log.md
+Track: feature/checkout-refactor
+Owner: session-checkout
+Scope: src/checkout/*, tests/checkout/*
+Out of scope: src/promo/*, src/payments/*
+Stop condition: checkout tests green
+Decision rule: human review before merge</code></pre>
+      <p>Если второй трек внезапно полез в <code>src/checkout/CartTotal.java</code>, хотя scope был только <code>src/promo/*</code>, это серьёзный сигнал. Даже разумный код теряет доверие — границы нарушены. Как бригада, которую наняли красить стены, а она заодно передвинула электрику: люди талантливые, но вопросы появятся.</p>
+      <p>Доверенный результат не всегда берут целиком: владелец области может принести слишком широкий diff или слабые проверки — тогда доверена не вся ветка, а её часть.</p>
+    </section>
+
+    <section>
+      <h2>3. Разбор конфликта: сначала diff, потом смысл</h2>
+      <p>Когда два трека сталкиваются, хочется открыть merge tool и «как-нибудь договориться». Правильный разбор начинается раньше:</p>
+      <pre><code>Обнаружили расхождение между треками
+  → Сравнили diff каждого трека с main
+  → Проверили ownership и границы scope
+  → Посмотрели tests, logs и артефакты
+  → Что безопаснее принять?
+      → один трек целиком: accept
+      → полезна только часть: cherry-pick
+      → изменения смешаны: split
+      → трек вреден или вне scope: reject / revert
+  → Записали решение в session log</code></pre>
+      <p>В Commerce OS разбор checkout против promo выглядит приземлённо:</p>
+      <pre><code>git diff main...feature/checkout-refactor -- src/checkout/CartTotal.java
+git diff main...feature/promo-discount -- src/promo/PromoEngine.java
+git diff feature/checkout-refactor...feature/promo-discount -- src/checkout src/promo
+(cd ../commerce-os.checkout-flow &amp;&amp; ./gradlew test --tests "*Checkout*")
+(cd ../commerce-os.promo-flow &amp;&amp; ./gradlew test --tests "*Promo*")</code></pre>
+      <p>Команды показывают конфликт с трёх сторон, а targeted tests бьют по спорной области, не утопая в полном прогоне. Но даже зелёные тесты не значат, что конфликтов нет: оба набора зелёные, потому что каждый трек проверял только своё. Тогда смотрите на контракт:</p>
+      <ul>
+        <li>не сдвинулась ли сигнатура метода;</li>
+        <li>не изменился ли порядок скидки и налога;</li>
+        <li>не вынес ли один трек логику в helper, пока другой зовёт старую ветку.</li>
+      </ul>
+      <p>Семантический конфликт живёт в зазоре между «моё работает» и «наше работает вместе».</p>
+      <p>Частая ошибка: «Claude, слей конфликт». Если не указано, какой трек владеет областью, какой результат доверенный и что сохранить, вы просите ИИ принять архитектурное решение за вас. Иногда угадает, иногда нет. И неприятнее всего — прозвучит уверенно в обоих случаях.</p>
+    </section>
+
+    <section>
+      <h2>4. Стратегия слияния готовится заранее</h2>
+      <p>Когда конфликт уже случился, придумывать правила с нуля поздно. Хорошая стратегия — заранее понятный набор решений: не спорите о принципах, а применяете согласованную модель.</p>
+      <table>
+        <thead><tr><th>Решение</th><th>Когда выбирать</th><th>Что происходит</th></tr></thead>
+        <tbody>
+          <tr><td>Принять целиком</td><td>Трек в своём scope, diff понятный, evidence хорошие</td><td>Ветка вливается как есть</td></tr>
+          <tr><td>Отклонить</td><td>Трек вне scope, ломает контракт или даёт лишний риск</td><td>Изменения не принимаются</td></tr>
+          <tr><td>Cherry-pick</td><td>Полезна только часть ветки</td><td>Берётся отдельный безопасный коммит</td></tr>
+          <tr><td>Разделить</td><td>Ветка смешала несколько типов изменений</td><td>Изменения разносятся по отдельным PR</td></tr>
+          <tr><td>Откатить (revert)</td><td>Проблемный merge уже попал в общую ветку</td><td>Создаётся явный откат</td></tr>
+        </tbody>
+      </table>
+      <p>Особенно полезно понимать cherry-pick. Новички то боятся его без причины, то жмут как волшебную кнопку. На деле это выборочный перенос изолированного коммита с атомарной безопасной пользой. Promo-трек принёс неудачный рефакторинг, но хорошие тесты? «Заберём тесты, рефакторинг — в отдельную задачу» — здоровая логика.</p>
+      <pre><code>git checkout feature/integration-branch
+git log --oneline feature/promo-discount
+# 9ac12f4 promo tests for discount rounding
+git cherry-pick 9ac12f4</code></pre>
+      <p>Reject тоже не означает «всё зря». Отклонённый трек часто приносит ценность: нашёл скрытый риск, подсветил слабое место архитектуры, написал фрагмент документации, выявил отсутствующий тест. Просто ей не обязательно приезжать в main целой веткой. Ценность меряется не количеством merged-кода.</p>
+      <p>Стратегия «слить всё, потом починим» выглядит заманчиво первые пять минут. Дальше — смешанный diff, спорные контракты, невнятный follow-up и внеплановый PR на ремонт.</p>
+    </section>
+
+    <section>
+      <h2>5. Решение по конфликту — в артефакт</h2>
+      <p>Даже верное решение теряет ценность, если осталось в голове или в одном длинном чате. Параллельная работа зреет не когда команда редко конфликтует, а когда каждое решение можно прочитать, понять и объяснить.</p>
+      <p>Для этого нужен <code>parallel-session-log.md</code> — тот же лог трека, только с секцией Conflicts. Фиксируйте не только итог, но и причину: какой конфликт, какой трек признали доверенным, что сделали с другим, что вынесли в follow-up.</p>
+      <pre><code>## Конфликт 2026-05-19 checkout-vs-promo
+Type: semantic conflict
+Trusted output: feature/checkout-refactor
+Decision: cherry-pick tests from promo track
+Reason: checkout owner, smaller diff, checkout tests green
+Follow-up: PROMO-118 align PromoEngine contract</code></pre>
+      <p>Такой фрагмент можно держать прямо внутри <code>parallel-session-log.md</code> по треку. Другой разработчик, свежая сессия Claude или вы сами через три дня увидите не «что сделали», а «почему именно так».</p>
+      <p>Ещё один полезный уровень — общее правило в <code>CLAUDE.md</code> Workflow Kit:</p>
+      <pre><code>Если параллельный трек правит файлы вне своей зоны:
+1. reject out-of-scope changes;
+2. cherry-pick isolated safe commits only;
+3. create a follow-up issue for the rest.</code></pre>
+      <p>Фрагмент маленький, а делает две вещи: человеку — меньше импровизации под стрессом, Claude Code — рамку, где «полезно» не значит «можно бесконтрольно вливать».</p>
+    </section>
+
+    <section>
+      <h2>6. Конфликт — подсказка о проблеме выше</h2>
+      <p>У конфликтов есть полезная сторона: они честно показывают, где сломалась не ветка, а более ранний слой процесса.</p>
+      <ul>
+        <li>Если повторяется один и тот же semantic conflict, дело редко в последнем merge. checkout и promo сталкиваются каждый раз — вероятно, нечёткая граница между расчётом суммы и скидками.</li>
+        <li>Треки постоянно лезут в чужие файлы «совсем чуть-чуть» — scope и ownership в task brief размыты.</li>
+        <li>Конфликты вылезают только после merge, локально всё зелёное — не хватает интеграционных или контрактных проверок на стыке зон ответственности.</li>
+      </ul>
+      <p>После каждого серьёзного конфликта полезно спрашивать не только «как это смержить», но и «почему он вообще был возможен». Ответ — изменить decomposition, обновить <code>CLAUDE.md</code> или уточнить шаблон трека в <code>parallel-session-log.md</code>.</p>
+      <div class="callout">Параллельная работа не обязана быть бесконфликтной. Она обязана быть понятной, ремонтопригодной и достаточно дисциплинированной, чтобы конфликт превращался в инженерное решение.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Git видит конфликт строк, но не понимает бизнес-смысл и ownership.</li>
+        <li>Семантический конфликт — конфликт модели мира, а не символов.</li>
+        <li>«Git смержил» значит только «текст сложился», а не «поведение сошлось».</li>
+        <li>Кто прав, решают ownership, scope discipline, evidence и цена ошибки.</li>
+        <li>Разбор: diff каждого трека с main → diff треков → ownership/scope → tests/artifacts → решение.</li>
+        <li>Стратегии: accept, reject, cherry-pick, split, revert.</li>
+        <li>Cherry-pick переносит изолированный безопасный коммит, а не «всю пользу ветки».</li>
+        <li>Reject не означает «всё зря»: риск, тест или заметка могут пережить трек.</li>
+        <li>Решение по конфликту фиксируется в <code>parallel-session-log.md</code> с причиной и follow-up.</li>
+        <li>Повторяющийся конфликт — сигнал о проблеме в decomposition, scope или integration checks.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> воспроизвести семантический конфликт двух учебных треков и принять решение по инженерным критериям, а не по красноречию.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В scratch-репозитории создайте baseline: файлы <code>total.ts</code>, <code>promo.ts</code> и простой <code>check.sh</code>, который проверяет согласованность округления. Сделайте baseline-коммит.</li>
+        <li>Создайте ветку <code>feature/checkout-refactor</code>: измените округление в <code>total.ts</code>. От main создайте ветку <code>feature/promo-fix</code>: измените расчёт скидки в <code>promo.ts</code>. Сделайте по коммиту.</li>
+        <li>Смержите треки в <code>merge/checkout-promo</code>. Если Git не показывает conflict markers, но <code>check.sh</code> падает — зафиксируйте это как semantic conflict.</li>
+        <li>Соберите три diff: каждого трека с main и треков между собой. Определите ownership, scope discipline, evidence и цену ошибки.</li>
+        <li>Выберите <code>accept</code>, <code>cherry-pick</code>, <code>split</code> или <code>reject</code>. Заполните <code>CONFLICT_LOG.md</code>: тип конфликта, trusted output, решение, причина, follow-up. Проверьте, что <code>check.sh</code> снова проходит после решения. Если Git недоступен, выполните разбор по текстовым diff вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Git или Claude Code недоступны:</strong> выполните разбор по текстовым diff и зафиксируйте симуляцию.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В scratch-репозитории есть два трека и merge-ветка.</li>
+        <li>Semantic conflict воспроизведён или честно симулирован.</li>
+        <li>Собраны diff каждого трека с main и diff между треками.</li>
+        <li>Решение опирается на ownership, scope, evidence и цену ошибки.</li>
+        <li><code>CONFLICT_LOG.md</code> содержит тип, trusted output, решение, причину и follow-up.</li>
+        <li>После решения проверка проходит или ограничение явно зафиксировано.</li>
+        <li>Нет реальных секретов и изменений в рабочем проекте.</li>
+        <li>Если Git/Claude Code недоступны, симуляция явно помечена.</li>
+      </ul>
+    </section>
+
+    <footer>16 уровень · лекция 3. Merge — это не только текст: ownership, контракты и scope решают, что безопасно принять. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level16.lecture03" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
