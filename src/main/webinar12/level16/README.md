@@ -10,8 +10,10 @@
 - [Лекция 4 — 3-layer review и human checkpoints](lecture4/index.html)
 - [Лекция 5 — Метрики пользы AI-workflow](lecture5/index.html)
 
-## Практика вебинара
+## Дополнительно
 
-- [Контент-фабрика: pipeline с артефактами](../practice/index.html)
+- [Контрольные вопросы уровня 16](CONTROL_QUESTIONS.html)
+- [Практика вебинара — контент-фабрика](../practice/index.html)
+- [Аудит покрытия презентации](../COVERAGE.md)
 
 Материалы уровня будут добавляться по мере разбора следующих лекций вебинара 12.

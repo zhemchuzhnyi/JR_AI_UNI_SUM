@@ -19,7 +19,7 @@
 - **Вебинар 9** — уровень 13, лекции 1–5: MCP как внешний слой, правило «сначала вручную», категории возможностей, конфиг MCP и четыре зоны риска; практика MCP-витрины и 25 контрольных вопросов.
 - **Вебинар 10** — уровень 14, лекции 1–5: tool capability preflight, шесть сценариев tool integration, hooks event/matcher/handler, лестница раскатки и debugging/recovery; практика «Три хука на три группы», 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 11** — уровень 15, лекции 1–5: уровни параллельности, fitness check, agent teams, orchestration patterns, делегирование и границы ответственности; практика research-workflow, 30 контрольных вопросов, презентация синхронизирована.
-- **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, презентация добавлена.
+- **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, 30 контрольных вопросов, презентация синхронизирована.
 
 ## Навигация
 
@@ -58,3 +58,4 @@
 - [Вебинар 9, уровень 13 — 25 вопросов](src/main/webinar9/level13/CONTROL_QUESTIONS.md)
 - [Вебинар 10, уровень 14 — 30 вопросов](src/main/webinar10/level14/CONTROL_QUESTIONS.md)
 - [Вебинар 11, уровень 15 — 30 вопросов](src/main/webinar11/level15/CONTROL_QUESTIONS.md)
+- [Вебинар 12, уровень 16 — 30 вопросов](src/main/webinar12/level16/CONTROL_QUESTIONS.md)

@@ -115,6 +115,15 @@
         <li><strong>Тесты и CI</strong> — зелёный ли pipeline, сколько падений и на каком шаге.</li>
         <li><strong>Review notes</strong> — сколько замечаний оказалось существенными, сколько правили вручную, сколько вернуло трек на доработку.</li>
       </ol>
+      <h3>Baseline</h3>
+      <p>Без baseline «стало быстрее» не с чем сравнить. Baseline — та же пара изменений, сделанная одной сессией последовательно. Объём работы должен совпадать с будущими треками, иначе вы сравните одну задачу с двумя.</p>
+      <ul>
+        <li>Baseline тоже живёт в worktree: его ветка стартует с того же коммита main, что и будущие треки.</li>
+        <li><code>/usage</code> даёт <code>Total duration</code> и токены по модели; цифры сразу в первую строку <code>metrics.md</code>.</li>
+        <li>Не делайте <code>/clear</code> до конца замера: счётчики <code>/usage</code> обнуляются с новой сессией.</li>
+        <li>Human edits считайте сразу: каждая ручная правка кода или переписанный после промаха промпт — плюс один.</li>
+      </ul>
+      <p>Для скриптовых прогонов те же данные даёт JSON <code>claude -p</code>; <code>/insights</code> после серии сессий показывает трение, но не даёт чисел для таблицы. Доллары в <code>/usage</code> и <code>total_cost_usd</code> — локальная оценка по list price, а не счёт: сравнивайте время и токены.</p>
       <p>Базовые сигналы по одному треку:</p>
       <pre><code>git log --oneline main..HEAD
 git diff --stat main
@@ -210,6 +219,9 @@ dep-bump-spring -&gt; justified</code></pre>
         <li>Скорость меряется до первого плана, до рабочего diff и до PR-ready.</li>
         <li>Rework — самая честная метрика.</li>
         <li>Источники: session logs/handoff, Git, tests/CI, review notes.</li>
+        <li>Baseline — та же работа одной сессией, иначе «стало быстрее» не с чем сравнить.</li>
+        <li><code>/usage</code> и JSON <code>claude -p</code> дают время, токены и расход; <code>/clear</code> обнуляет замер.</li>
+        <li>Доллары в <code>/usage</code> — оценка по list price, а не счёт.</li>
         <li>Один workstream — один набор чисел — один verdict.</li>
         <li><code>metrics.md</code> содержит время, итерации, тесты, diff, конфликты, ручные правки, rework и verdict.</li>
         <li><code>metric → action</code> превращает число в конкретное изменение workflow.</li>

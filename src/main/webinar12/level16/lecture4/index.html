@@ -192,6 +192,34 @@ Decision: split PR, cherry-pick tests first</code></pre>
     </section>
 
     <section>
+      <h2>8. Approval и откат</h2>
+      <p>Checkpoint и approval — разные вопросы: checkpoint отвечает «можно ли откатить», approval — «можно ли идти дальше». Откат не заменяет решения, а решение не даёт отката.</p>
+      <p>По слоям маршрута:</p>
+      <table>
+        <thead><tr><th>Слой</th><th>Где стоит</th><th>Кто решает</th></tr></thead>
+        <tbody>
+          <tr><td>local</td><td>план /batch, diff трека перед merge</td><td>вы</td></tr>
+          <tr><td>quality gate</td><td>стадия check: дальше идёт только OK</td><td>скрипт, детерминированно</td></tr>
+          <tr><td>team</td><td>merge в main, git push</td><td>человек с правом merge</td></tr>
+        </tbody>
+      </table>
+      <p>Approval на push закрепляется правилом в settings:</p>
+      <pre><code>{
+  "permissions": {
+    "ask": ["Bash(git push *)"]
+  }
+}</code></pre>
+      <p>В интерактивной сессии это вопрос перед каждым push. В скрипте с <code>dontAsk</code> то же правило работает как запрет: pipeline не запушит ничего, даже если промпт попросит.</p>
+      <p>Откатывать треки и скрипт через <code>/rewind</code> не выйдет. Он не возвращает:</p>
+      <ul>
+        <li>файлы, которые меняла только Bash-команда — их checkpoints не отслеживают;</li>
+        <li>правки других сессий — треков в worktrees и прогонов <code>claude -p</code>;</li>
+        <li>правки субагентов, включая юниты <code>/batch</code>.</li>
+      </ul>
+      <p>Bash-правку файла, который Claude до этого правил своими инструментами в этой же сессии, <code>/rewind</code> откатит. Для всего остального точка отката — git: commit перед запуском скрипта.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Автономность без checkpoints — отложенный хаос.</li>
@@ -205,6 +233,8 @@ Decision: split PR, cherry-pick tests first</code></pre>
         <li>Hook может остановить, но не может одобрить.</li>
         <li>Checkpoints и gates фиксируются в <code>CHECKPOINTS.md</code> и runtime-логе, а не в памяти.</li>
         <li><code>parallel-session-log.md</code> показывает, какие слои review реально сработали.</li>
+        <li>Approval на <code>git push</code> закрепляется через permissions.ask; в <code>dontAsk</code> это запрет.</li>
+        <li><code>/rewind</code> не откатывает Bash-only правки, другие сессии и правки субагентов; точка отката — git-коммит.</li>
       </ul>
     </section>
 
