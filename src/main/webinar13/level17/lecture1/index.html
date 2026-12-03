@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Issue-to-PR workflow: intake, investigation, implementation plan, PR slices, роль Claude Code и цена просьбы «просто сделай issue».">
+  <title>Claude Code — 17 уровень, лекция 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a></nav>
+    <header>
+      <div class="eyebrow">Issue-to-PR</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">17 уровень · лекция 1</div>
+    </header>
+
+    <div class="lead">
+      Сырой issue — входящий сигнал, а не инструкция к изменению. Безопасный путь: intake → investigation → implementation plan → PR slices → код и проверки. Сначала понимание, потом diff.
+    </div>
+
+    <section>
+      <h2>1. Старт нового блока не с кода</h2>
+      <p>После большого блока про skills, agents и MCP легко поймать ложное ощущение, будто дальше всё сводится к одному нажатию кнопки: запустил умный workflow — и Claude сам как-нибудь добежит до PR. На практике всё менее романтично, зато куда полезнее. Утром в трекере лежит issue, и кто-то должен превратить его в инженерную задачу.</p>
+      <p>В Commerce OS появляется тикет:</p>
+      <pre><code>Issue #482
+Не оформляется заказ, если корзина пустая.
+На фронте показывается общая ошибка.
+Ожидаем понятное сообщение для пользователя.
+Наверное, надо добавить проверку в OrderController.
+Скриншот и stack trace приложены.</code></pre>
+      <p>На первый взгляд всё ясно. Но тикет полон неопределённости:</p>
+      <ul>
+        <li>что значит «не оформляется»;</li>
+        <li>где рождается ошибка — в <code>OrderController</code>, сервисе или общей обработке исключений;</li>
+        <li>пустая корзина — невалидный checkout или допустимое промежуточное состояние;</li>
+        <li>достаточно 400, нужен ли отдельный error code, чего ждёт frontend;</li>
+        <li>почему уверены, что дело в <code>OrderController</code>, а не глубже;</li>
+        <li>есть ли уже тесты или их придётся писать.</li>
+      </ul>
+      <div class="callout">Сырой issue — не инструкция к изменению, а входящий сигнал.</div>
+      <p>Стартуете с кода слишком рано — получите красивый diff, который исправил что-то не то. Программирование в жанре «ну вроде стало лучше». А «ну вроде» в кодовой базе заканчивается очень конкретно.</p>
+    </section>
+
+    <section>
+      <h2>2. Полная карта issue-to-PR loop</h2>
+      <p>Чтобы не превращать каждый тикет в импровизацию, полезно увидеть весь цикл. Код — только часть маршрута, а не весь маршрут. Сильный workflow — не один промпт, а цепочка небольших решений, у каждого свой вход, выход и цель.</p>
+      <pre><code>Issue
+  → Issue Intake Note
+  → Investigation Note
+  → Implementation Plan
+  → PR slices
+  → Код и проверки
+  → Diff review
+  → PR</code></pre>
+      <table>
+        <thead><tr><th>Этап</th><th>Что делаем</th><th>Что остаётся на выходе</th></tr></thead>
+        <tbody>
+          <tr><td>Issue</td><td>Читаем задачу как инженерный документ</td><td>Исходный сигнал из трекера</td></tr>
+          <tr><td>Intake</td><td>Выделяем проблему, влияние, известные факты и неизвестное</td><td><code>Issue Intake Note</code></td></tr>
+          <tr><td>Investigation</td><td>Исследуем codebase без правок, ищем точки изменения и риски</td><td><code>Investigation Note</code></td></tr>
+          <tr><td>Plan</td><td>Формулируем порядок действий, scope, verification, stop conditions</td><td><code>Implementation Plan</code></td></tr>
+          <tr><td>Decomposition</td><td>Режем задачу на маленькие шаги, удобные для ревью</td><td>список <code>PR slices</code></td></tr>
+          <tr><td>Implementation</td><td>Вносим изменения маленькими шагами</td><td>diff</td></tr>
+          <tr><td>Verification</td><td>Гоняем нужные проверки</td><td>test/build/check evidence</td></tr>
+          <tr><td>Review</td><td>Читаем diff, проверяем scope и риски</td><td>PR-ready change</td></tr>
+        </tbody>
+      </table>
+      <p>В текущем модуле интересует прежде всего первая половина цепочки: не «как быстрее написать код», а «как сделать так, чтобы код вообще было безопасно писать». Это страховка от хаоса: авансом немного времени, чтобы потом не чинить последствия неверно понятой задачи.</p>
+      <p>Аналогия: писать код по сырому тикету без intake и плана — как чинить машину по голосовому «там что-то стучит справа». Иногда угадаете. Но чаще сначала надо открыть капот, послушать, понять, что сломалось, — и только потом брать инструменты.</p>
+    </section>
+
+    <section>
+      <h2>3. Роль Claude Code и зона вашей ответственности</h2>
+      <p>Issue-to-PR loop — не соревнование, кто «главнее», а разделение труда. Claude ускоряет анализ, поиск, черновики планов, формулировку рисков, PR-описание. Но инженерные решения он не принимает — ответственность за изменение лежит на разработчике и команде.</p>
+      <table>
+        <thead><tr><th>Где помогает Claude Code</th><th>Что всё равно решаете вы</th></tr></thead>
+        <tbody>
+          <tr><td>читает issue и комментарии</td><td>достаточно ли понята задача</td></tr>
+          <tr><td>ищет релевантные файлы и тесты</td><td>какой scope принимаем</td></tr>
+          <tr><td>предлагает implementation plan</td><td>какой план утверждаем</td></tr>
+          <tr><td>перечисляет риски и open questions</td><td>какие риски допустимы</td></tr>
+          <tr><td>помогает собрать verification steps</td><td>что считаем достаточной проверкой</td></tr>
+          <tr><td>позже готовит diff summary и PR draft</td><td>можно ли это мёржить</td></tr>
+        </tbody>
+      </table>
+      <p>Для checkout-задачи с empty cart Claude включается на первом шаге:</p>
+      <pre><code>Прочитай issue #482 через issue-tracker.
+Пока не меняй файлы.
+Собери короткую заметку:
+- в чем проблема,
+- на кого она влияет,
+- что уже известно,
+- что пока неясно,
+- какие риски видны уже сейчас.</code></pre>
+      <p>Позже — уже так:</p>
+      <pre><code>На основе intake и investigation подготовь черновик плана.
+Не редактируй код.
+Верни:
+- цель,
+- scope,
+- non-goals,
+- затронутые файлы,
+- шаги,
+- риски,
+- проверки,
+- условия остановки.</code></pre>
+      <p>Повторяющийся мотив: <strong>пока не меняй файлы</strong>. Это отделяет анализ от редактирования. Новичок часто хочет смешать всё в один запрос, потому что кажется, будто так быстрее — но только до первого неверного поворота. Дальше — «подправь ещё это», «верни как было», «а почему тесты упали», и сессия превращается в археологический раскоп.</p>
+      <p>Здесь возвращаются инструменты Workflow Kit: <code>issue-analysis</code> skill держит структуру intake, <code>issue-tracker</code> MCP приносит контекст тикета без копипаста, <code>reviewer-agent</code> ловит пропущенные риски или scope creep.</p>
+    </section>
+
+    <section>
+      <h2>4. Bug fix, feature и refactor по одному маршруту</h2>
+      <p>Кажется, будто bug fix — одно, feature request — другое, а refactor живёт в параллельной вселенной. На практике все эти задачи идут одним маршрутом. Меняется не workflow, а контракт результата.</p>
+      <table>
+        <thead><tr><th>Тип задачи</th><th>Что меняется в критериях приёмки</th></tr></thead>
+        <tbody>
+          <tr><td>Bug fix</td><td>Баг воспроизводился до изменения и больше не воспроизводится после; желательно есть regression evidence</td></tr>
+          <tr><td>Feature</td><td>Появился новый пользовательский сценарий или новое поведение</td></tr>
+          <tr><td>Refactor</td><td>Внешнее поведение сохраняется, код становится проще или чище</td></tr>
+          <tr><td>Docs update</td><td>Документация соответствует реальному коду и командам запуска</td></tr>
+          <tr><td>Migration</td><td>Сохраняется нужная совместимость, есть валидация и продуманный rollback</td></tr>
+        </tbody>
+      </table>
+      <p>Самое важное — refactor. Многие любят относиться к нему как к «слегка улучшу по пути». Но как только вы улучшаете «по пути», refactor маскирует отдельную задачу. В issue-to-PR loop он остаётся тем же issue, просто с другим acceptance criterion: <strong>behavior preserved</strong>. Старое поведение прежнее, существующие проверки не должны внезапно поседеть от ужаса.</p>
+      <p>Один цикл, где меняется только нижний контракт, разгружает голову. Claude Code становится помощником, а не генератором хаоса с очень хорошей дикцией.</p>
+    </section>
+
+    <section>
+      <h2>5. Артефакты, которые не дают задаче расползтись</h2>
+      <p>«Мы всё поняли» — плохой формат памяти. Особенно если «мы» — это вы в 11 утра, Claude в длинной сессии и будущий вы в 16:40, который уже не помнит, почему решили не трогать API-контракт.</p>
+      <p>Цикл держится на документах-переходниках:</p>
+      <ul>
+        <li><strong>Issue Intake Note</strong> — ранний, обогащённый тикетом черновик уже знакомого <code>TASK_SPEC.md</code>;</li>
+        <li><strong>Investigation Note</strong> — привязывает задачу к реальным файлам, тестам и evidence;</li>
+        <li><strong>Implementation Plan</strong> — фиксирует маршрут, границы, риски и проверку;</li>
+        <li><strong>PR slices</strong> — режут approved plan на порции под ревью.</li>
+      </ul>
+      <p>Это не зоопарк новых сущностей, а способ не держать весь маршрут в голове. Артефакты про управление изменением:</p>
+      <ul>
+        <li>есть intake note — не спорите с тикетом на уровне впечатлений;</li>
+        <li>есть investigation note — не гадаете, где живёт проблема;</li>
+        <li>есть approved plan и slices — не импровизируете при соблазне «а давай заодно ещё чуть-чуть почистим».</li>
+      </ul>
+      <p>Документ — не наказание, а внешняя память инженерной дисциплины. Важен не сам факт будущего кода, а <strong>reviewable implementation path</strong>: цепочка документов и решений, по которой другой инженер поймёт происходящее ещё до первой правки.</p>
+    </section>
+
+    <section>
+      <h2>6. Workflow Kit возвращается в работу</h2>
+      <p>Может показаться, что с переходом к issue-to-PR мы «оставили позади» блок про Workflow Kit. Наоборот: теперь Kit работает по-настоящему — на реальной задаче Commerce OS.</p>
+      <table>
+        <thead><tr><th>Артефакт Workflow Kit</th><th>Где помогает в цикле</th></tr></thead>
+        <tbody>
+          <tr><td><code>skills/issue-analysis/</code></td><td>Превращает сырой тикет в структурированный intake</td></tr>
+          <tr><td><code>mcp/issue-tracker.json</code></td><td>Приносит issue, комментарии и labels в контекст</td></tr>
+          <tr><td><code>agents/reviewer.md</code></td><td>Проверяет draft плана и позже diff свежим взглядом</td></tr>
+          <tr><td>project <code>CLAUDE.md</code></td><td>Напоминает о границах, командах и правилах проекта</td></tr>
+        </tbody>
+      </table>
+      <p>Мы не «изучаем новый skill» — используем знакомый <code>issue-analysis</code> по назначению. Не «создаём нового агента» — даём reviewer-agent нормальную работу: посмотреть на черновик и сказать, не забыли ли риск, не расползся ли scope, не собираемся ли тронуть пол-проекта, хотя тикет был про один checkout-сценарий.</p>
+      <p>Workflow Kit не висит рядом с Commerce OS как отдельная витрина — он становится набором рабочих инструментов команды. А Commerce OS из «учебной кодовой базы» становится нормальным продуктом, где есть issue, ambiguity, risk и необходимость думать до кода.</p>
+    </section>
+
+    <section>
+      <h2>7. Цена просьбы Claude «просто сделать issue»</h2>
+      <p>Самый соблазнительный анти-паттерн звучит просто: «Да задача и так понятна, пусть Claude сразу исправит». Этой фразой вы молча склеиваете несколько решений в одно — будто проблема понятна, scope согласован, риски приняты, критерии проверки придуманы. Хотя ничего из этого не произошло.</p>
+      <p>Наивный старт:</p>
+      <pre><code>Вы: Исправь issue про empty cart в checkout.
+Claude: Готово. Я добавил проверку в OrderController,
+подправил обработку ошибок, обновил ответ API
+и заодно немного упростил related checkout code.</code></pre>
+      <p>На бумаге мило. На практике здесь спрятаны все будущие головные боли:</p>
+      <ul>
+        <li>почему именно <code>OrderController</code>;</li>
+        <li>кто решил менять формат ответа;</li>
+        <li>зачем «заодно» упрощать related code;</li>
+        <li>почему уверены, что дело не в <code>OrderService.calculateTotal()</code> или общей обработке исключений;</li>
+        <li>где план проверки;</li>
+        <li>почему задача распухла раньше, чем договорились, что именно исправляем.</li>
+      </ul>
+      <p>Взрослый старт скучнее, но надёжнее:</p>
+      <pre><code>Пока не меняй файлы.
+Сначала верни:
+- как сейчас проходит POST /api/orders с пустым items[],
+- где именно рождается 500,
+- какие тесты уже есть,
+- что в тикете остаётся неясным,
+- какие границы изменения ты предлагаешь.</code></pre>
+      <p>Такая скучность экономит часы. Она отделяет понимание от действия и даёт шанс вовремя остановиться, если issue шире, чем казалось; если для «простого исправления» нужно менять общий формат ошибки; если у расчёта есть ещё один consumer и «маленький fix» превращается в изменение поведения.</p>
+      <p>В хорошей работе с Claude Code нет ничего героического — и это отличная новость. Не надо надеяться на магию одного промпта. Надо просто не давать неопределённости прятаться внутри красивого diff. Как только задача переходит в режим <strong>issue → intake → investigation → plan → slices</strong>, вы уже работаете как инженер. И только после этого имеет смысл открывать файлы.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Сырой issue — входящий сигнал, а не инструкция к изменению.</li>
+        <li>Issue-to-PR loop: issue → intake → investigation → plan → PR slices → код → checks → diff review → PR.</li>
+        <li>Claude ускоряет анализ, поиск, черновики и риски; решения и ответственность остаются у человека.</li>
+        <li>«Пока не меняй файлы» отделяет анализ от редактирования.</li>
+        <li>Bug fix, feature, refactor, docs и migration идут одним маршрутом; меняется acceptance criterion.</li>
+        <li>Refactor означает behavior preserved, а не «заодно улучшу».</li>
+        <li>Артефакты: Issue Intake Note, Investigation Note, Implementation Plan, PR slices.</li>
+        <li>Артефакты — внешняя память дисциплины и reviewable implementation path.</li>
+        <li>Workflow Kit работает на реальной задаче: issue-analysis, issue-tracker, reviewer-agent, CLAUDE.md.</li>
+        <li>Анти-паттерн «просто сделай issue» склеивает понимание, scope, риски и проверку в один непроверенный diff.</li>
+        <li>Сначала понимание, потом код.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> превратить сырой issue в reviewable implementation path без единой правки кода.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте папку <code>issue-482/</code> и <code>issue.md</code> с текстом тикета про empty cart. Не добавляйте реальные данные и секреты.</li>
+        <li>Напишите <code>issue-intake-note.md</code>: проблема, влияние, известные факты, открытые вопросы и риски. Отдельно отметьте, что в тикете является гипотезой, а не доказанным диагнозом.</li>
+        <li>Напишите <code>investigation-note.md</code>: какие файлы и тесты нужно проверить, где может рождаться ошибка, какие evidence нужны. Код не менять.</li>
+        <li>Составьте <code>implementation-plan.md</code>: цель, scope, non-goals, шаги, риски, проверки, stop conditions. Убедитесь, что это plan, а не diff.</li>
+        <li>Нарежьте план на 2–4 <code>PR slices</code> и добавьте критерий приёмки для каждого. Проверьте, что каждый slice можно отревьюить отдельно, а refactor не маскирует feature. Если Claude Code недоступен, выполните всё вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните цепочку вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li><code>issue-intake-note.md</code> отделяет факты от гипотез.</li>
+        <li>В <code>investigation-note.md</code> есть файлы, тесты и evidence без правок.</li>
+        <li>В <code>implementation-plan.md</code> есть scope, non-goals, риски, проверки и stop conditions.</li>
+        <li>PR slices маленькие и reviewable.</li>
+        <li>Ни один артефакт не содержит реального diff или секретов.</li>
+        <li>Критерии приёмки соответствуют типу задачи.</li>
+        <li>Если Claude Code недоступен, цепочка собрана вручную.</li>
+      </ul>
+    </section>
+
+    <footer>17 уровень · лекция 1. Сначала issue → intake → investigation → plan → slices, потом код. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level17.lecture01" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
