@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plan-mode investigation для issue: Investigation Note, точки входа, evidence vs hypothesis, reviewer-agent, unknowns и облачный планировщик.">
+  <title>Claude Code — 17 уровень, лекция 3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture2/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Plan-mode investigation</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">17 уровень · лекция 3</div>
+    </header>
+
+    <div class="lead">
+      Расследование идёт раньше правки. Plan mode читает, ищет и собирает evidence, но не меняет файлы. Результат — Investigation Note с явными статусами: evidence, hypothesis, assumption, unknown.
+    </div>
+
+    <section>
+      <h2>1. Расследование идёт раньше правки</h2>
+      <p>Очень хочется после чтения тикета и пары файлов сказать Claude: «Ну всё понятно, исправляй». Это самая дорогая фраза во всей отладке. После неё вместе с багом «случайно улучшается архитектура», меняется API, ломается соседний сценарий, рождается новая эксклюзивная проблема. Поэтому расследование держим скучным и дисциплинированным.</p>
+      <p>Intake уже отделил symptom, user impact, assumptions и open questions. Но пока это карта на человеческом языке. Теперь проходим по коду и превращаем assumptions в evidence — не переходя в редактирование.</p>
+      <div class="callout">Сначала понять, потом менять.</div>
+      <p>Имя команды или режима может отличаться по версии, ориентируйтесь на <code>/help</code>. Суть plan mode одна: Claude читает, ищет, объясняет, собирает evidence и не редактирует файлы. Ноль правок. Ноль «ну я тут заодно уже исправил».</p>
+      <pre><code>Issue Intake Note
+  → Режим планирования
+      → Релевантные файлы
+      → Точки входа и тесты
+      → Риски и unknowns
+  → Investigation Note</code></pre>
+      <p>После хорошего расследования код всё ещё не изменён. Для новичка это иногда выглядит странно: «Я поработал, а баг на месте». На самом деле это сильное состояние: карта местности есть, а вы ещё ничего не испортили.</p>
+    </section>
+
+    <section>
+      <h2>2. Результат расследования: Investigation Note</h2>
+      <p>Чтобы расследование не превратилось в бесконечный разговор о жизни, архитектуре и погоде в логах, заранее решите, что хотите на выходе. Не красивый текст, а рабочий артефакт — <strong>Investigation Note</strong>: короткий плотный отчёт, где живёт проблема и что мы про неё уже знаем на уровне кода.</p>
+      <table>
+        <thead><tr><th>Что нужно выяснить</th><th>Пример для Commerce OS</th><th>Зачем это знать</th></tr></thead>
+        <tbody>
+          <tr><td>Точка входа</td><td>Где обрабатывается <code>POST /api/orders</code></td><td>Чтобы понимать, как запрос попадает в backend</td></tr>
+          <tr><td>Бизнес-логика</td><td>Где считается сумма заказа</td><td>Чтобы найти минимальную точку изменения</td></tr>
+          <tr><td>Существующие тесты</td><td>Есть ли тест на пустую корзину</td><td>Чтобы не писать всё с нуля и не дублировать покрытие</td></tr>
+          <tr><td>Обработка ошибок</td><td>Есть ли уже общий маппинг 400</td><td>Чтобы не изобретать новый механизм</td></tr>
+          <tr><td>Риски и unknowns</td><td>Что ожидает frontend, где ещё используется метод</td><td>Чтобы не вылезти за scope</td></tr>
+        </tbody>
+      </table>
+      <p>Хороший запрос к Claude в plan mode:</p>
+      <pre><code>Перейди в режим планирования. Не редактируй файлы.
+Исследуй, где реализована ошибка из issue #482.
+Верни:
+1. релевантные файлы,
+2. ключевые методы и точки входа,
+3. существующие тесты,
+4. вероятные точки изменения,
+5. риски,
+6. assumptions и evidence под каждый вывод.</code></pre>
+      <p>Здесь нет просьбы «предложи красивый рефакторинг» и «сразу исправь». Сначала карта проблемы. И это не широкое знакомство с codebase, мы сужаемся до одного issue.</p>
+    </section>
+
+    <section>
+      <h2>3. Не начинайте с пустого экрана</h2>
+      <p>Intake готов, фрагмент артефакта:</p>
+      <pre><code>## Проблема
+POST /api/orders возвращает 500 при пустом items[].
+## Влияние на пользователя
+Пользователь получает общую ошибку вместо понятной валидации.
+## Известные доказательства
+- stack trace из тикета
+- воспроизведение: POST /api/orders с пустым items[]
+## Открытые вопросы
+- нужен ли отдельный код ошибки EMPTY_CART?
+- должен ли frontend показывать специальный текст?
+## Вне области
+- редизайн корзины
+- изменения checkout UX</code></pre>
+      <p>Не начинайте расследование с пустого экрана. У вас уже есть <code>CODEBASE_INVENTORY.md</code> и <code>API_MAP.md</code> — стартовые ориентиры. Если в <code>API_MAP.md</code> есть запись про <code>/api/orders</code>, не делайте вид, будто впервые видите endpoint. Используйте карту, а не стройте заново героическим усилием.</p>
+      <p>Если issue приходит через <code>issue-tracker</code>, попросите Claude подтянуть текст тикета, релевантные комментарии и labels без ручного копипаста. Комментарий frontend-разработчика про ожидаемый код ошибки нередко полезнее половины обсуждения. Но берём то, что помогает расследованию, а не весь корпоративный роман в четырёх томах.</p>
+    </section>
+
+    <section>
+      <h2>4. От тикета к файлам: точки входа и связи</h2>
+      <p>Расследование почти всегда идёт по одной траектории:</p>
+      <pre><code>Точка входа
+  → бизнес-логика
+  → тесты
+  → обработка ошибок
+  → change points</code></pre>
+      <p>Если вы только начинаете программировать, считайте это надёжным маршрутом. Скучно, но работает лучше, чем «я интуитивно чувствую, что баг живёт в сервисах».</p>
+      <p><code>rg</code> — просто быстрый поиск по проекту:</p>
+      <pre><code>rg '@PostMapping\("/api/orders"' src test
+rg 'calculateTotal\(' src test
+rg 'IllegalArgumentException|ControllerAdvice' src test</code></pre>
+      <p>Даже если не любите терминал, тот же маршрут проходится через поиск в IDE. Важно не то, каким инструментом вы ищете, а в каком порядке: сначала вход, потом логика, потом проверки.</p>
+      <p>Контроллер:</p>
+      <pre><code>@PostMapping("/api/orders")
+public OrderResponse create(@RequestBody CreateOrderRequest request) {
+    BigDecimal total = orderService.calculateTotal(request.items()); // тут возможна ошибка
+    return orderFacade.createOrder(request, total);
+}</code></pre>
+      <p>Это уже evidence, а не догадка: запрос действительно входит через этот метод и уходит в <code>orderService.calculateTotal(...)</code>.</p>
+      <p>Сервис:</p>
+      <pre><code>public BigDecimal calculateTotal(List&lt;OrderItem&gt; items) {
+    Currency currency = items.get(0).currency(); // пустой список ломает расчёт
+    BigDecimal total = BigDecimal.ZERO;
+    for (OrderItem item : items) {
+        total = total.add(item.priceIn(currency));
+    }
+    return total;
+}</code></pre>
+      <p>Появляется сильная гипотеза: падение на пустом списке происходит здесь. Но это ещё не финальная истина. Нужно проверить, нет ли рядом общей валидации, существующего обработчика ошибок и не используется ли метод где-то ещё, кроме создания заказа.</p>
+      <p>Расследование становится инженерным, а не «магическим». Мы не говорим «ага, понял, вот root cause». Мы говорим: «Есть кодовый фрагмент, который подтверждает вероятную точку падения. Теперь проверим соседние условия».</p>
+    </section>
+
+    <section>
+      <h2>5. Отличаем evidence от гипотезы</h2>
+      <p>Каждый вывод должен иметь статус: <strong>evidence</strong>, <strong>hypothesis</strong>, <strong>assumption</strong> или <strong>unknown</strong>. Если всё смешать, Investigation Note превратится в уверенно звучащий текст, который плохо выдерживает встречу с реальным diff.</p>
+      <table>
+        <thead><tr><th>Формулировка</th><th>Статус</th><th>Почему</th></tr></thead>
+        <tbody>
+          <tr><td><code>POST /api/orders</code> обрабатывается в <code>OrderController#create</code></td><td>Evidence</td><td>Видим аннотацию маршрута и метод</td></tr>
+          <tr><td><code>calculateTotal()</code> падает на пустом списке</td><td>Evidence</td><td>В коде есть <code>items.get(0)</code> без проверки</td></tr>
+          <tr><td>Это единственная причина бага</td><td>Hypothesis</td><td>Надо проверить валидацию и обработку исключений</td></tr>
+          <tr><td>Frontend ждёт код <code>EMPTY_CART</code></td><td>Assumption</td><td>Может идти из комментария, но не из кода backend</td></tr>
+          <tr><td><code>calculateTotal()</code> больше нигде не используется</td><td>Unknown, пока не проверили</td><td>Нужен поиск usages</td></tr>
+        </tbody>
+      </table>
+      <p>Частая ошибка новичка: увидели подозрительную строку — объявили дело раскрытым. Хороший investigation постоянно задаёт уточняющие вопросы:</p>
+      <ul>
+        <li>есть ли уже <code>@ControllerAdvice</code>, который превращает <code>IllegalArgumentException</code> в 400;</li>
+        <li>есть ли тесты на похожие сценарии валидации;</li>
+        <li>не используется ли <code>calculateTotal()</code> в пакетной обработке заказов, где пустой список не должен доходить до сервиса.</li>
+      </ul>
+      <p>Иногда Claude полезно попросить не «объяснить архитектуру», а ответить приземлённо:</p>
+      <pre><code>Для каждого вывода в расследовании пометь статус:
+evidence, hypothesis, assumption или unknown.
+Не превращай hypothesis в факт.</code></pre>
+      <p>Мы буквально учим AI не поддаваться слабости уверенно звучать там, где надо сказать «пока не знаю». Людям это тоже иногда полезно.</p>
+    </section>
+
+    <section>
+      <h2>6. Оформляем Investigation Note для других</h2>
+      <p>Хорошее расследование ценно не только тем, что вы сами что-то поняли. Оно должно оставить артефакт, который другой инженер, ревьюер или вы через три дня прочитаете за две минуты.</p>
+      <pre><code># Заметка расследования
+## Релевантные файлы
+- orders/api/OrderController.java
+- orders/service/OrderService.java
+- orders/api/GlobalExceptionHandler.java
+- orders/test/OrderControllerWebTest.java
+## Вероятные точки изменения
+- валидация empty items до calculateTotal()
+- возврат 400 вместо 500
+- возможно: reuse существующего error mapping
+## Доказательства
+- route найден в OrderController#create
+- stack trace указывает на OrderService.calculateTotal:42
+- в calculateTotal есть items.get(0) без проверки
+- теста на empty cart в OrderControllerWebTest не найдено
+## Неизвестное
+- есть ли другие usages calculateTotal()
+- какой error code ожидает frontend</code></pre>
+      <p>Документ короткий, без романа про архитектурное величие. Каждая секция отвечает на конкретный вопрос. Такой артефакт полезнее 40 сообщений в сессии, где удачные мысли перемешаны с неудачными гипотезами.</p>
+      <p>Если хочется добавить всё подряд, спросите: поможет ли это другому человеку принять следующий инженерный шаг? Если нет, убирайте. Investigation Note — не исповедь, а рабочая записка.</p>
+    </section>
+
+    <section>
+      <h2>7. Reviewer-agent как вторая пара глаз</h2>
+      <p>Reviewer-agent нужен не только для кода и PR. Он отлично работает как вторая пара глаз для расследования. Это случай, когда subagent особенно уместен: основная сессия занята исследованием, а reviewer получает готовый Investigation Note и проверяет качество выводов.</p>
+      <pre><code>Проверь Investigation Note как reviewer.
+Для каждого вывода ответь, есть ли под ним evidence.
+Если evidence слабое или отсутствует, пометь это как unknown.
+Не предлагай реализацию и не редактируй код.</code></pre>
+      <p>Чем хорош шаг:</p>
+      <ul>
+        <li>не засоряет основную сессию тонной промежуточных комментариев;</li>
+        <li>fresh-context reviewer замечает то, что writer-сессия перестала видеть;</li>
+        <li>помогает проверить, не выдаёте ли вы любимую версию за факт.</li>
+      </ul>
+      <p>Reviewer-agent не выносит приговор. Он подсвечивает слабые места. Решение принимаете вы: достаточно ли evidence, можно ли переходить к плану, где доисследовать, а где неизвестность допустима.</p>
+    </section>
+
+    <section>
+      <h2>8. Действия при оставшихся unknowns</h2>
+      <p>Расследование не обязано давать стопроцентное знание о мире. Наличие unknowns — не провал. Провал — делать вид, что их нет.</p>
+      <ul>
+        <li>Unknown про косметическую деталь, например текст сообщения для frontend, можно зафиксировать как assumption и принять позже.</li>
+        <li>Unknown про публичный API, shared-метод, схему данных или скрытое использование сервиса в других потоках — стоп-линия. Нужно доисследовать или поднять вопрос владельцу области.</li>
+      </ul>
+      <p>Два типа неизвестности:</p>
+      <ol>
+        <li><strong>Рабочая, допустимая:</strong> «frontend ожидает один из двух вариантов error code, уточнить при согласовании».</li>
+        <li><strong>Блокирующая:</strong> «непонятно, используется ли <code>calculateTotal()</code> в nightly job, где поведение на пустом списке принципиально иное».</li>
+      </ol>
+      <p>Во втором случае двигаться дальше рано. И это нормально.</p>
+      <p>Хорошее расследование заканчивается не фразой «теперь всё абсолютно ясно», а читаемой картой: релевантные файлы, точки входа, evidence, риски и честно помеченные unknowns. Код всё ещё не изменён ни на строчку. Теперь вы входите в следующий шаг не с фонариком в тумане, а с картой, где отмечено, где дорога, где болото, а где лучше не срезать путь.</p>
+    </section>
+
+    <section>
+      <h2>9. Облачный планировщик как ускоритель</h2>
+      <p>Всё выше — классический локальный plan mode. Современные версии Claude Code предлагают ещё один режим — облачный планировщик с расширенным бюджетом контекста и встроенной проверкой плана самим собой. Запускается одной командой (условно <code>/ultraplan</code>, точное имя и доступность меняются).</p>
+      <p>Ментальная модель: тот же plan mode, вынесенный в облачное окружение, где у агента больше контекста и есть внутренний разбор собственного плана перед выдачей. На выходе — пакет: Investigation Note, Implementation Plan, риски и стратегия проверки.</p>
+      <p><strong>Когда уместен:</strong></p>
+      <ul>
+        <li>задача затрагивает несколько модулей, evidence по большому коду не помещается локально;</li>
+        <li>вы только разбираетесь в проекте, и обычной сессии не хватает контекста;</li>
+        <li>нужен план для высокого риска — auth, платежи, миграции;</li>
+        <li>локальное расследование займёт больше получаса, а облако работает параллельно;</li>
+        <li>миграционный discovery с changelog, матрицей совместимости и графом зависимостей.</li>
+      </ul>
+      <p><strong>Когда не уместен:</strong></p>
+      <ul>
+        <li>задача маленькая и понятная;</li>
+        <li>репозиторий или данные нельзя выгружать в облако;</li>
+        <li>вы не сможете валидировать возвращённый план;</li>
+        <li>срочный hotfix, где задержка не оправдана.</li>
+      </ul>
+      <p>Разрешения для облачного запуска — отдельная история: своя модель разрешений, биллинг, журнал аудита, набор файлов и путей. Командная политика должна явно фиксировать, какие задачи допустимо отдавать в облачное планирование.</p>
+      <div class="callout">Планировщик предлагает — человек утверждает. Облачный планировщик — не способ обойти проверку.</div>
+      <p>Результат облачного запуска идёт в тот же поток: чтение плана, утверждение или корректировка, Implementation Plan, управляемая реализация.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Расследование идёт раньше правки; plan mode не редактирует файлы.</li>
+        <li>Результат — Investigation Note, а не длинный чат.</li>
+        <li>Investigation Note: точки входа, бизнес-логика, тесты, обработка ошибок, риски, unknowns.</li>
+        <li>Не начинайте с пустого экрана: используйте <code>CODEBASE_INVENTORY.md</code>, <code>API_MAP.md</code>, issue-tracker.</li>
+        <li>Маршрут: точка входа → бизнес-логика → тесты → обработка ошибок → change points.</li>
+        <li>Каждый вывод имеет статус: evidence, hypothesis, assumption или unknown.</li>
+        <li>Не превращайте hypothesis в факт из-за уверенного тона.</li>
+        <li>Investigation Note должен быть коротким и читаться за две минуты.</li>
+        <li>Reviewer-agent проверяет evidence и слабые выводы, но не выносит приговор.</li>
+        <li>Unknowns допустимы; блокирующие unknowns требуют доисследования или вопроса владельцу.</li>
+        <li>Хорошее расследование заканчивается картой, а код остаётся неизменным.</li>
+        <li>Облачный планировщик — ускоритель plan mode, а не обход human approval.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> провести plan-mode investigation для issue #482 и собрать Investigation Note с явными статусами выводов.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>issue-482/investigation-note.md</code>. Возьмите intake из предыдущей практики или кратко восстановите его.</li>
+        <li>Пройдите маршрут: точка входа <code>POST /api/orders</code> → <code>OrderController#create</code> → <code>OrderService.calculateTotal</code> → тесты → обработка ошибок. Используйте только вымышленные файлы и фрагменты.</li>
+        <li>Для каждого вывода поставьте статус: evidence, hypothesis, assumption или unknown. Отдельно отметьте, что <code>calculateTotal()</code> может использоваться в других местах.</li>
+        <li>Проведите reviewer-проход: проверьте, есть ли evidence под каждым выводом, и пометьте слабые места как unknown.</li>
+        <li>Классифицируйте оставшиеся unknowns на рабочие и блокирующие. Решите, можно ли переходить к плану или нужен дополнительный вопрос владельцу области. Добавьте короткий вывод о том, нужен ли здесь облачный планировщик и почему.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните исследование вручную в редакторе; критерии те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Investigation Note содержит файлы, точки входа, тесты, риски и unknowns.</li>
+        <li>У каждого вывода есть статус.</li>
+        <li>Hypothesis не выдан за evidence.</li>
+        <li>Reviewer-проход выявил хотя бы одно слабое место или подтвердил его отсутствие.</li>
+        <li>Unknowns разделены на рабочие и блокирующие.</li>
+        <li>Есть решение: продолжать к плану или доисследовать.</li>
+        <li>Решение об облачном планировщике обосновано.</li>
+        <li>Нет реальных секретов, кода и выдуманных гарантий.</li>
+      </ul>
+    </section>
+
+    <footer>17 уровень · лекция 3. Сначала evidence и unknowns, потом план; код остаётся неизменным до утверждения. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level17.lecture03" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
