@@ -1,0 +1,273 @@
+# Практика вебинара 13 — issue-to-PR: SPEC, plan и slices
+
+Это отдельное capstone-задание вебинара 13, а не замена практикам в конце лекций. Вы проводите один issue через весь маршрут до одобренного плана и передачи в реализацию — **без единой правки кода**. Реализация по slices — уже уровень 18.
+
+Цель — прожить дисциплину «сначала понять, потом менять»:
+
+- разложить тикет на fact, expected, hypothesis, unknown;
+- провести интервью и собрать SPEC;
+- назначить owner каждому unknown;
+- исследовать codebase в plan mode;
+- собрать план с рисками, checks и stop conditions;
+- нарезать план на slices с проверками;
+- передать работу в чистый контекст.
+
+## Что получится
+
+- `docs/issues/issue-731-breakdown.md` — разбор тикета;
+- `docs/specs/issue-731.md` — SPEC с Goal, Acceptance criteria, Risks, Non-goals;
+- `docs/plans/issue-731-plan.md` — план с Based on, files, steps, risks/checks/stops;
+- `docs/plans/issue-731-plan-review.md` — журнал revise и решений человека;
+- `docs/slices/issue-731-slices.md` — slices с check и stop;
+- `docs/plans/issue-731-readiness.md` — чек-лист готовности;
+- запись о передаче в реализацию: clean context, ветка, только slice 1.
+
+## Безопасность и рамки
+
+- Работайте в отдельном учебном репозитории с вымышленными файлами. Не используйте рабочий проект.
+- Код не менять: вся практика — про breakdown, SPEC, plan и slices.
+- Не запускайте destructive-команды и не трогайте production-конфиги.
+- Не вставляйте реальные issue, токены и приватные данные. Если нет `gh`, вставьте вымышленный текст тикета в промпт.
+- Не выдавайте симуляцию за реальный `gh issue view`.
+
+## Исходный тикет
+
+Используйте учебный issue #731:
+
+```text
+# Issue #731
+После отмены доставка исчезает из Active,
+но после refresh появляется снова.
+Скройте cancelled delivery в ActiveDeliveries.tsx.
+Скриншот приложен.
+```
+
+Проблема в том, что предложенный fix может быть неверным: frontend-фильтр спрячет симптом, но API продолжит отдавать cancelled, и mobile-клиент с тем же endpoint останется сломанным.
+
+## Шаг 1. Разбор тикета
+
+Создайте `docs/issues/issue-731-breakdown.md`. Попросите Claude разложить тикет, но не менять код:
+
+```text
+Прочитай issue #731 (текст ниже).
+Разложи его на fact, expected, hypothesis, unknown.
+Решение, предложенное в тикете, запиши как hypothesis.
+Код не меняй, файлы не создавай.
+
+[текст issue #731]
+```
+
+Проверьте:
+
+- `Fact`: отменённая доставка исчезает из Active и возвращается после refresh;
+- `Expected`: cancelled не показывается в Active, в том числе после refresh;
+- `Hypothesis`: фильтр в `ActiveDeliveries.tsx` — предложение автора тикета;
+- `Unknown`: откуда список после refresh, кто ещё использует endpoint, какие статусы входят в Active.
+
+Главная проверка: **предложенный fix не должен попасть в expected или acceptance criteria**. Если попал — план будет добросовестно реализовывать чужую гипотезу.
+
+## Шаг 2. Интервью и SPEC
+
+Проведите интервью до SPEC:
+
+```text
+Задавай мне вопросы по issue #731, пока не сможешь написать SPEC:
+Goal, Acceptance criteria, Risks, Non-goals.
+Если я не знаю ответа — не додумывай, запиши вопрос в Risks как open question.
+Готовую SPEC сохрани в docs/specs/issue-731.md.
+```
+
+Ответы могут быть такими:
+
+- «Делаем фильтр во frontend, как предлагает тикет?» — нет, сначала выясняем, почему API отдаёт cancelled.
+- «Mobile-клиент ходит в тот же endpoint?» — не знаю, это покажет исследование repo.
+- «Какие статусы входят в Active?» — не знаю, это решает tech lead.
+
+В SPEC должны быть:
+
+```text
+## Goal
+Отменённая доставка не появляется в Active, в том числе после refresh.
+
+## Acceptance criteria
+- GET /api/deliveries?status=active не возвращает cancelled
+- неотменённые доставки из Active остаются в списке
+- форма ответа endpoint не меняется
+
+## Risks
+- fix только во frontend спрячет ошибку API
+- open question: mobile ходит в тот же endpoint?
+- open question: какие статусы входят в Active — решает tech lead
+
+## Non-goals
+- пересмотр модели статусов доставки
+- фильтр во frontend
+```
+
+«Не знаю» — полноценный ответ, если он попал в Risks. SPEC пишет Claude, но каждая строка — ваше решение: что считаем готовым и чего не делаем.
+
+## Шаг 3. Owner для unknowns
+
+Составьте таблицу unknowns:
+
+| Unknown | Owner | Как снимаем | Блокирует? |
+|---|---|---|---|
+| mobile ходит в тот же endpoint? | Claude в plan mode | поиск consumers по repo | нет |
+| откуда список после refresh | Claude в plan mode | путь данных UI → repository | нет |
+| какие статусы входят в Active | tech lead | вопрос в issue comment | slice 2 — да |
+
+Первые два Claude снимает в plan mode. Третий по коду не снимается: код покажет, как сейчас, а не как должно быть. Вопрос для tech lead Claude может набросать, но отправляете его вы. Ответ становится строкой SPEC, а не памятью сессии.
+
+Если unknown задевает публичный API или общую модель статусов — остановитесь до плана. Имя helper или выбор fixture — не блокер.
+
+## Шаг 4. Plan mode: исследование без правок
+
+Войдите в plan mode (`/plan` или `Shift+Tab` до `plan mode on`). Попросите:
+
+```text
+Исследуй issue #731 по docs/specs/issue-731.md.
+Проследи путь данных списка Active: UI → API → service → repository.
+Найди tests и других consumers этого endpoint.
+Сними unknown из SPEC, которые снимаются по коду.
+В плане: files, steps, risks, checks, stop conditions.
+```
+
+Не картографируйте весь repo. Идите по одному пути:
+
+1. UI-компонент и запрос;
+2. route/controller;
+3. service и repository;
+4. tests;
+5. другие consumers endpoint.
+
+Пятый пункт чаще всего пропускают — именно он отвечает про mobile.
+
+Evidence из учебного прогона:
+
+```text
+- ActiveDeliveries.tsx рендерит ответ API, локального кэша нет
+- GET /api/deliveries?status=active доходит до DeliveryController
+- DeliveryService.list игнорирует status и зовёт repo.findAll()
+- mobile-клиент ходит в тот же endpoint, есть mobile-deliveries.contract.test.ts
+- в test/api/deliveries.test.ts нет кейса на фильтр по status
+```
+
+До исследования была гипотеза «нужен frontend-фильтр». После — backend игнорирует status, и web с mobile получают одну и ту же ошибку. Если план ни разу не разошёлся с тикетом, перечитайте evidence.
+
+## Шаг 5. План в файле
+
+План в чате исчезает вместе с сессией. Настройте `plansDirectory`:
+
+```json
+{
+  "plansDirectory": "docs/plans"
+}
+```
+
+Plan mode пишет план в файл, но не даёт сохранять произвольные файлы. Поэтому SPEC сохраняем до plan mode, а план получает сгенерированное имя.
+
+План должен помещаться на экран:
+
+```text
+# Plan: issue #731
+Based on: issue #731 (Open), docs/specs/issue-731.md, commit a1b2c3d
+Goal: Active не возвращает cancelled, в том числе после refresh
+Approach: фильтр по status в существующем server query, без frontend-фильтра
+Files: DeliveryService.ts, DeliveryRepository.ts, test/api/deliveries.test.ts
+Steps:
+1. Воспроизвести баг в API-тесте, production-код не трогать
+2. Передать status из service в repository query
+3. Проверить consumers: web и mobile
+```
+
+Строка `Based on` — не формальность: сменился commit или статус тикета — evidence перепроверяется до первой правки.
+
+## Шаг 6. Риски, checks и stop
+
+Risk без check — тревога. Check без stop — ритуал. Для каждого риска нужны оба:
+
+| Risk | Check | Stop |
+|---|---|---|
+| mobile зависит от того же endpoint | `npm test -- mobile-deliveries.contract.test.ts` | меняется форма ответа |
+| «active» значит не то, что кажется | существующие `deliveries.test.ts` зелёные | код и SPEC расходятся — вопрос tech lead |
+| fix тянет пересмотр статусов | `git diff --stat` только по файлам плана | affected files растут — отдельная задача |
+
+Verification пишется до реализации. Если для Goal не придумывается check, значит Goal ненаблюдаем — это видно сейчас, а не на review.
+
+## Шаг 7. Revise и slices
+
+На экране одобрения выберите `No, keep planning` и дайте конкретные правки:
+
+```text
+Убери frontend-фильтр из approach, даже как запасной вариант.
+Шаг 3: mobile проверяем существующим contract test, не ручным прогоном.
+Добавь stop: меняется форма ответа endpoint.
+```
+
+После revise нарежьте план:
+
+```text
+Разбей план на slices. Каждый slice двигает один acceptance criterion
+или снимает один risk. У каждого — check и stop.
+Slice, который не делает ни того ни другого, — убери.
+```
+
+| Slice | Двигает | Check | Stop |
+|---|---|---|---|
+| 1. Воспроизвести баг в API-тесте | AC: Active без cancelled | тест падает до фикса | баг не воспроизводится |
+| 2. Передать status в repository query | AC: Active без cancelled, форма ответа та же | тест проходит, остальные `deliveries.test.ts` зелёные | меняется форма ответа |
+| 3. Проверить consumers | risk: mobile | contract test зелёный | нужно новое product rule |
+
+Slice, который не двигает criterion и не снимает risk, — это «заодно» в аккуратной обёртке.
+
+## Шаг 8. Передача в реализацию
+
+Обычное `Yes` под планом запускает правки в той же сессии со всем planning-контекстом. Для реализации это шум. Чистых исходов два:
+
+- `Yes, clear context and ...` — план одобрен, контекст очищен, реализация по одному плану;
+- `Esc` на экране одобрения — план остаётся в файле, вы открываете новую сессию на рабочей ветке.
+
+Пример:
+
+```bash
+mv docs/plans/<generated-name>.md docs/plans/issue-731-plan.md
+git switch -c bugfix/issue-731-cancelled-in-active
+claude
+```
+
+```text
+Прочитай docs/specs/issue-731.md и docs/plans/issue-731-plan.md.
+Реализуй только slice 1. К slice 2 не переходи.
+```
+
+Код в этой практике не пишем. Реализация — уровень 18.
+
+## Чек-лист готовности плана
+
+- SPEC в `docs/specs/issue-731.md`; решения из тикета нет в Acceptance criteria.
+- У каждого unknown есть owner; блокирующие сняты или записаны как stop.
+- План в `docs/plans/issue-731-plan.md` помещается на экран; `Based on` совпадает с текущим commit.
+- У каждого risk есть check и stop condition.
+- Каждый slice двигает criterion или снимает risk.
+- Реализация стартует в чистом контексте и на ветке `bugfix/issue-731-cancelled-in-active`.
+
+## Проверка
+
+- Breakdown содержит fact, expected, hypothesis, unknown.
+- Предложенный в тикете fix не попал в Acceptance criteria.
+- В SPEC есть Goal, Acceptance criteria, Risks, Non-goals.
+- У unknowns есть owner и способ снятия.
+- План содержит Based on, files, steps, risks/checks/stops.
+- Slices двигают AC или снимают risk; у каждого есть check и stop.
+- Readiness checklist заполнен.
+- Код не изменён; передача в реализацию описана.
+- Нет реальных секретов и production-данных.
+
+## Если инструменты недоступны
+
+- Нет `gh` — вставьте текст issue в промпт.
+- Нет plan mode — создайте `docs/plans/issue-731-plan.md` вручную.
+- Нет Claude Code — заполните breakdown, SPEC, plan, slices и readiness вручную по тем же критериям.
+- Нет репозитория — используйте вымышленные имена файлов и явно пометьте симуляцию.
+
+Практика успешна, если по документам можно понять, что именно вы решили, почему и где остановились до кода.

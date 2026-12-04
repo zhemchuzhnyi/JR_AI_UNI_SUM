@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Практика вебинара 13: issue-to-PR — breakdown, SPEC, owner unknowns, plan mode research, risks/checks/stops, slices и передача в реализацию.">
+  <title>Claude Code — вебинар 13, практика issue-to-PR</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../level17/lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a> <a href="../level17/lecture3/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 3</a></nav>
+    <header>
+      <div class="eyebrow">Практика вебинара 13</div>
+      <h1>Issue-to-PR: SPEC, plan и slices</h1>
+      <div class="subtitle">breakdown · interview · SPEC · plan mode · risks/checks/stops · slices</div>
+    </header>
+
+    <div class="lead">
+      Проведите issue #731 через весь маршрут до одобренного плана и передачи в реализацию — без единой правки кода. Реализация по slices — уже уровень 18.
+    </div>
+
+    <section>
+      <h2>Что получится</h2>
+      <ul>
+        <li><code>docs/issues/issue-731-breakdown.md</code> — разбор тикета;</li>
+        <li><code>docs/specs/issue-731.md</code> — SPEC с Goal, Acceptance criteria, Risks, Non-goals;</li>
+        <li><code>docs/plans/issue-731-plan.md</code> — план с Based on, files, steps, risks/checks/stops;</li>
+        <li><code>docs/plans/issue-731-plan-review.md</code> — журнал revise и решений человека;</li>
+        <li><code>docs/slices/issue-731-slices.md</code> — slices с check и stop;</li>
+        <li><code>docs/plans/issue-731-readiness.md</code> — чек-лист готовности;</li>
+        <li>запись о передаче в реализацию: clean context, ветка, только slice 1.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Безопасность и рамки</h2>
+      <ul>
+        <li>Работайте в отдельном учебном репозитории с вымышленными файлами. Не используйте рабочий проект.</li>
+        <li>Код не менять: вся практика — про breakdown, SPEC, plan и slices.</li>
+        <li>Не запускайте destructive-команды и не трогайте production-конфиги.</li>
+        <li>Не вставляйте реальные issue, токены и приватные данные. Если нет <code>gh</code>, вставьте вымышленный текст тикета в промпт.</li>
+        <li>Не выдавайте симуляцию за реальный <code>gh issue view</code>.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Исходный тикет</h2>
+      <pre><code># Issue #731
+После отмены доставка исчезает из Active,
+но после refresh появляется снова.
+Скройте cancelled delivery в ActiveDeliveries.tsx.
+Скриншот приложен.</code></pre>
+      <p>Предложенный fix может быть неверным: frontend-фильтр спрячет симптом, но API продолжит отдавать cancelled, и mobile-клиент с тем же endpoint останется сломанным.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 1. Разбор тикета</h2>
+      <p>Создайте <code>docs/issues/issue-731-breakdown.md</code>. Попросите Claude разложить тикет, но не менять код:</p>
+      <pre><code>Прочитай issue #731 (текст ниже).
+Разложи его на fact, expected, hypothesis, unknown.
+Решение, предложенное в тикете, запиши как hypothesis.
+Код не меняй, файлы не создавай.
+
+[текст issue #731]</code></pre>
+      <p>Проверьте:</p>
+      <ul>
+        <li><code>Fact</code>: отменённая доставка исчезает из Active и возвращается после refresh;</li>
+        <li><code>Expected</code>: cancelled не показывается в Active, в том числе после refresh;</li>
+        <li><code>Hypothesis</code>: фильтр в <code>ActiveDeliveries.tsx</code> — предложение автора тикета;</li>
+        <li><code>Unknown</code>: откуда список после refresh, кто ещё использует endpoint, какие статусы входят в Active.</li>
+      </ul>
+      <div class="callout">Предложенный fix не должен попасть в expected или Acceptance criteria. Иначе план будет реализовывать чужую гипотезу.</div>
+    </section>
+
+    <section>
+      <h2>Шаг 2. Интервью и SPEC</h2>
+      <p>Проведите интервью до SPEC:</p>
+      <pre><code>Задавай мне вопросы по issue #731, пока не сможешь написать SPEC:
+Goal, Acceptance criteria, Risks, Non-goals.
+Если я не знаю ответа — не додумывай, запиши вопрос в Risks как open question.
+Готовую SPEC сохрани в docs/specs/issue-731.md.</code></pre>
+      <p>Ответы могут быть такими:</p>
+      <ul>
+        <li>«Делаем фильтр во frontend, как предлагает тикет?» — нет, сначала выясняем, почему API отдаёт cancelled.</li>
+        <li>«Mobile-клиент ходит в тот же endpoint?» — не знаю, это покажет исследование repo.</li>
+        <li>«Какие статусы входят в Active?» — не знаю, это решает tech lead.</li>
+      </ul>
+      <pre><code>## Goal
+Отменённая доставка не появляется в Active, в том числе после refresh.
+
+## Acceptance criteria
+- GET /api/deliveries?status=active не возвращает cancelled
+- неотменённые доставки из Active остаются в списке
+- форма ответа endpoint не меняется
+
+## Risks
+- fix только во frontend спрячет ошибку API
+- open question: mobile ходит в тот же endpoint?
+- open question: какие статусы входят в Active — решает tech lead
+
+## Non-goals
+- пересмотр модели статусов доставки
+- фильтр во frontend</code></pre>
+      <p>«Не знаю» — полноценный ответ, если он попал в Risks. SPEC пишет Claude, но каждая строка — ваше решение: что считаем готовым и чего не делаем.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 3. Owner для unknowns</h2>
+      <table>
+        <thead><tr><th>Unknown</th><th>Owner</th><th>Как снимаем</th><th>Блокирует?</th></tr></thead>
+        <tbody>
+          <tr><td>mobile ходит в тот же endpoint?</td><td>Claude в plan mode</td><td>поиск consumers по repo</td><td>нет</td></tr>
+          <tr><td>откуда список после refresh</td><td>Claude в plan mode</td><td>путь данных UI → repository</td><td>нет</td></tr>
+          <tr><td>какие статусы входят в Active</td><td>tech lead</td><td>вопрос в issue comment</td><td>slice 2 — да</td></tr>
+        </tbody>
+      </table>
+      <p>Первые два Claude снимает в plan mode. Третий по коду не снимается: код покажет, как сейчас, а не как должно быть. Вопрос для tech lead Claude может набросать, но отправляете его вы.</p>
+      <p>Если unknown задевает публичный API или общую модель статусов — остановитесь до плана. Имя helper или выбор fixture — не блокер.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 4. Plan mode: исследование без правок</h2>
+      <p>Войдите в plan mode (<code>/plan</code> или <code>Shift+Tab</code> до <code>plan mode on</code>) и попросите:</p>
+      <pre><code>Исследуй issue #731 по docs/specs/issue-731.md.
+Проследи путь данных списка Active: UI → API → service → repository.
+Найди tests и других consumers этого endpoint.
+Сними unknown из SPEC, которые снимаются по коду.
+В плане: files, steps, risks, checks, stop conditions.</code></pre>
+      <p>Не картографируйте весь repo. Идите по одному пути: UI-компонент → route/controller → service/repository → tests → другие consumers. Пятый пункт чаще всего пропускают — именно он отвечает про mobile.</p>
+      <p>Evidence из учебного прогона:</p>
+      <pre><code>- ActiveDeliveries.tsx рендерит ответ API, локального кэша нет
+- GET /api/deliveries?status=active доходит до DeliveryController
+- DeliveryService.list игнорирует status и зовёт repo.findAll()
+- mobile-клиент ходит в тот же endpoint, есть mobile-deliveries.contract.test.ts
+- в test/api/deliveries.test.ts нет кейса на фильтр по status</code></pre>
+      <p>До исследования была гипотеза «нужен frontend-фильтр». После — backend игнорирует status, и web с mobile получают одну и ту же ошибку. Если план ни разу не разошёлся с тикетом, перечитайте evidence.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 5. План в файле</h2>
+      <p>План в чате исчезает вместе с сессией. Настройте <code>plansDirectory</code>:</p>
+      <pre><code>{
+  "plansDirectory": "docs/plans"
+}</code></pre>
+      <p>Plan mode пишет план в файл, но не даёт сохранять произвольные файлы. Поэтому SPEC сохраняем до plan mode, а план получает сгенерированное имя.</p>
+      <pre><code># Plan: issue #731
+Based on: issue #731 (Open), docs/specs/issue-731.md, commit a1b2c3d
+Goal: Active не возвращает cancelled, в том числе после refresh
+Approach: фильтр по status в существующем server query, без frontend-фильтра
+Files: DeliveryService.ts, DeliveryRepository.ts, test/api/deliveries.test.ts
+Steps:
+1. Воспроизвести баг в API-тесте, production-код не трогать
+2. Передать status из service в repository query
+3. Проверить consumers: web и mobile</code></pre>
+      <p>Строка <code>Based on</code> — не формальность: сменился commit или статус тикета — evidence перепроверяется до первой правки.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 6. Риски, checks и stop</h2>
+      <p>Risk без check — тревога. Check без stop — ритуал. Для каждого риска нужны оба:</p>
+      <table>
+        <thead><tr><th>Risk</th><th>Check</th><th>Stop</th></tr></thead>
+        <tbody>
+          <tr><td>mobile зависит от того же endpoint</td><td><code>npm test -- mobile-deliveries.contract.test.ts</code></td><td>меняется форма ответа</td></tr>
+          <tr><td>«active» значит не то, что кажется</td><td>существующие <code>deliveries.test.ts</code> зелёные</td><td>код и SPEC расходятся — вопрос tech lead</td></tr>
+          <tr><td>fix тянет пересмотр статусов</td><td><code>git diff --stat</code> только по файлам плана</td><td>affected files растут — отдельная задача</td></tr>
+        </tbody>
+      </table>
+      <p>Verification пишется до реализации. Если для Goal не придумывается check, значит Goal ненаблюдаем — это видно сейчас, а не на review.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 7. Revise и slices</h2>
+      <p>На экране одобрения выберите <code>No, keep planning</code> и дайте конкретные правки:</p>
+      <pre><code>Убери frontend-фильтр из approach, даже как запасной вариант.
+Шаг 3: mobile проверяем существующим contract test, не ручным прогоном.
+Добавь stop: меняется форма ответа endpoint.</code></pre>
+      <p>После revise нарежьте план:</p>
+      <pre><code>Разбей план на slices. Каждый slice двигает один acceptance criterion
+или снимает один risk. У каждого — check и stop.
+Slice, который не делает ни того ни другого, — убери.</code></pre>
+      <table>
+        <thead><tr><th>Slice</th><th>Двигает</th><th>Check</th><th>Stop</th></tr></thead>
+        <tbody>
+          <tr><td>1. Воспроизвести баг в API-тесте</td><td>AC: Active без cancelled</td><td>тест падает до фикса</td><td>баг не воспроизводится</td></tr>
+          <tr><td>2. Передать status в repository query</td><td>AC: Active без cancelled, форма ответа та же</td><td>тест проходит, остальные <code>deliveries.test.ts</code> зелёные</td><td>меняется форма ответа</td></tr>
+          <tr><td>3. Проверить consumers</td><td>risk: mobile</td><td>contract test зелёный</td><td>нужно новое product rule</td></tr>
+        </tbody>
+      </table>
+      <p>Slice, который не двигает criterion и не снимает risk, — это «заодно» в аккуратной обёртке.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 8. Передача в реализацию</h2>
+      <p>Обычное <code>Yes</code> под планом запускает правки в той же сессии со всем planning-контекстом. Для реализации это шум. Чистых исходов два:</p>
+      <ul>
+        <li><code>Yes, clear context and ...</code> — план одобрен, контекст очищен, реализация по одному плану;</li>
+        <li><code>Esc</code> на экране одобрения — план остаётся в файле, вы открываете новую сессию на рабочей ветке.</li>
+      </ul>
+      <pre><code>mv docs/plans/&lt;generated-name&gt;.md docs/plans/issue-731-plan.md
+git switch -c bugfix/issue-731-cancelled-in-active
+claude</code></pre>
+      <pre><code>Прочитай docs/specs/issue-731.md и docs/plans/issue-731-plan.md.
+Реализуй только slice 1. К slice 2 не переходи.</code></pre>
+      <p>Код в этой практике не пишем. Реализация — уровень 18.</p>
+    </section>
+
+    <section>
+      <h2>Чек-лист готовности плана</h2>
+      <ul>
+        <li>SPEC в <code>docs/specs/issue-731.md</code>; решения из тикета нет в Acceptance criteria.</li>
+        <li>У каждого unknown есть owner; блокирующие сняты или записаны как stop.</li>
+        <li>План в <code>docs/plans/issue-731-plan.md</code> помещается на экран; <code>Based on</code> совпадает с текущим commit.</li>
+        <li>У каждого risk есть check и stop condition.</li>
+        <li>Каждый slice двигает criterion или снимает risk.</li>
+        <li>Реализация стартует в чистом контексте и на ветке <code>bugfix/issue-731-cancelled-in-active</code>.</li>
+      </ul>
+      <p>Список можно отдать Claude: «пройди план по этому чек-листу и покажи пробелы» — пропущенный stop он найдёт быстрее. Но галочки ставите вы. На review спросят не «что сказал Claude», а «почему вы это одобрили».</p>
+    </section>
+
+    <section>
+      <h2>Проверка</h2>
+      <ul>
+        <li>Breakdown содержит fact, expected, hypothesis, unknown.</li>
+        <li>Предложенный в тикете fix не попал в Acceptance criteria.</li>
+        <li>В SPEC есть Goal, Acceptance criteria, Risks, Non-goals.</li>
+        <li>У unknowns есть owner и способ снятия.</li>
+        <li>План содержит Based on, files, steps, risks/checks/stops.</li>
+        <li>Slices двигают AC или снимают risk; у каждого есть check и stop.</li>
+        <li>Readiness checklist заполнен.</li>
+        <li>Код не изменён; передача в реализацию описана.</li>
+        <li>Нет реальных секретов и production-данных.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Если инструменты недоступны</h2>
+      <ul>
+        <li>Нет <code>gh</code> — вставьте текст issue в промпт.</li>
+        <li>Нет plan mode — создайте <code>docs/plans/issue-731-plan.md</code> вручную.</li>
+        <li>Нет Claude Code — заполните breakdown, SPEC, plan, slices и readiness вручную по тем же критериям.</li>
+        <li>Нет репозитория — используйте вымышленные имена файлов и явно пометьте симуляцию.</li>
+      </ul>
+      <p>Практика успешна, если по документам можно понять, что именно вы решили, почему и где остановились до кода.</p>
+    </section>
+
+    <footer>Вебинар 13 · практика issue-to-PR. Сначала breakdown, SPEC и план; код — только после одобрения и в чистом контексте. <a href="https://ru-claude-code-13-64c3.javarush-university.workers.dev/#slide-1" style="color:#f5a66b;">Презентация</a></footer>
+  </main>
+</body>
+</html>
