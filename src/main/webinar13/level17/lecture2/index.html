@@ -226,6 +226,48 @@ POST /api/orders возвращает 500, если items[] пустой.
     </section>
 
     <section>
+      <h2>7. Интервью до SPEC и owner unknowns</h2>
+      <p>Разбор показал, чего мы не знаем. Теперь Claude спрашивает, пока не сможет записать задачу как SPEC. Приём интервью знаком, но на issue у него другой характер: половина вопросов адресована не вам.</p>
+      <pre><code>Задавай мне вопросы по issue #731, пока не сможешь написать SPEC:
+Goal, Acceptance criteria, Risks, Non-goals.
+Если я не знаю ответа — не додумывай, запиши вопрос в Risks как open question.
+Готовую SPEC сохрани в docs/specs/issue-731.md.</code></pre>
+      <p>Три вопроса из учебного прогона:</p>
+      <ul>
+        <li>«Делаем фильтр во frontend, как предлагает тикет?» — нет, сначала выясняем, почему API отдаёт cancelled.</li>
+        <li>«Mobile-клиент ходит в тот же endpoint?» — не знаю, это покажет исследование repo.</li>
+        <li>«Какие статусы входят в Active?» — не знаю, это решает tech lead.</li>
+      </ul>
+      <pre><code># docs/specs/issue-731.md
+## Goal
+Отменённая доставка не появляется в Active, в том числе после refresh.
+## Acceptance criteria
+- GET /api/deliveries?status=active не возвращает cancelled
+- неотменённые доставки из Active остаются в списке
+- форма ответа endpoint не меняется
+## Risks
+- fix только во frontend спрячет ошибку API
+- open question: mobile ходит в тот же endpoint?
+- open question: какие статусы входят в Active — решает tech lead
+## Non-goals
+- пересмотр модели статусов доставки
+- фильтр во frontend</code></pre>
+      <p>«Не знаю» — полноценный ответ, если он попал в Risks, а не растворился в догадке Claude. SPEC пишет Claude, но каждая строка — ваше решение: что считаем готовым и чего не делаем. Интервью идёт в обычном режиме, до plan mode: там Claude не сохранил бы файл.</p>
+      <p>Неизвестность получает owner:</p>
+      <table>
+        <thead><tr><th>Unknown</th><th>Owner</th><th>Как снимаем</th><th>Блокирует?</th></tr></thead>
+        <tbody>
+          <tr><td>mobile ходит в тот же endpoint?</td><td>Claude в plan mode</td><td>поиск consumers по repo</td><td>нет</td></tr>
+          <tr><td>откуда список после refresh</td><td>Claude в plan mode</td><td>путь данных UI → repository</td><td>нет</td></tr>
+          <tr><td>какие статусы входят в Active</td><td>tech lead</td><td>вопрос в issue comment</td><td>slice 2 — да</td></tr>
+        </tbody>
+      </table>
+      <p>Первые два Claude снимает в plan mode. Третий по коду не снимается: код покажет, как сейчас, а не как должно быть. Вопрос для tech lead Claude может набросать, но отправляете его вы. Ответ становится строкой SPEC, а не памятью сессии.</p>
+      <div class="callout">Остановитесь до плана, если unknown задевает публичный API или общую модель статусов.</div>
+      <p>Имя helper или выбор fixture — не блокер, их решает implementer.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Сырой тикет — не задача, а смесь фактов, ожиданий и чужой гипотезы.</li>
@@ -240,6 +282,8 @@ POST /api/orders возвращает 500, если items[] пустой.
         <li>Intake — не техническое расследование; investigation идёт после.</li>
         <li>Готовый intake читается отдельно от тикета и не вызывает вопроса «а что имелось в виду?».</li>
         <li>Только после intake и read-only investigation появляется план.</li>
+        <li>Интервью до SPEC: «не знаю» записывается в Risks, а не додумывается.</li>
+        <li>У каждого unknown есть owner и способ снятия; блокирующие unknowns останавливают до плана.</li>
       </ul>
     </section>
 

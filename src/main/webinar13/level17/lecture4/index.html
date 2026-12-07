@@ -265,6 +265,48 @@ GlobalExceptionHandler.java, OrderControllerWebTest.java.
     </section>
 
     <section>
+      <h2>9. Plan file, revise и передача в реализацию</h2>
+      <p>План, который живёт только в чате, исчезает вместе с сессией и для передачи не годится. Plan mode сам пишет план в файл, по умолчанию в <code>~/.claude/plans</code>. Чтобы план лежал в проекте рядом со SPEC, задайте папку в settings:</p>
+      <pre><code>{
+  "plansDirectory": "docs/plans"
+}</code></pre>
+      <p>Путь считается от корня проекта, имя файла задаёт Claude Code. Просьба «сохрани план в docs/plans/issue-731-plan.md» в plan mode не сработает: там Claude не правит файлы, кроме собственного плана. Поэтому SPEC сохраняют раньше, до plan mode.</p>
+      <p>Хороший план читается с одного экрана. План, который не влезает в экран, не читают — его одобряют. Строка <code>Based on</code> фиксирует issue, SPEC и commit: сменился commit или статус тикета — evidence перепроверяется до первой правки.</p>
+      <p>На экране одобрения три пути:</p>
+      <ul>
+        <li><code>Yes, and use auto mode</code> — одобрить, правки идут без подтверждений; если auto mode недоступен, пункт называется <code>Yes, auto-accept edits</code>;</li>
+        <li><code>Yes, manually approve edits</code> — одобрить и смотреть каждую правку;</li>
+        <li><code>No, keep planning</code> — остаться в plan mode и сказать, что поменять.</li>
+      </ul>
+      <p>Revise — это границы, а не «сделай лучше». Расплывчатая просьба вернёт тот же план другими словами. Конкретно:</p>
+      <pre><code>Убери frontend-фильтр из approach, даже как запасной вариант.
+Шаг 3: mobile проверяем существующим contract test, не ручным прогоном.
+Добавь stop: меняется форма ответа endpoint.</code></pre>
+      <p>Правку в слово или строку быстрее сделать руками: <code>Ctrl+G</code> открывает план в редакторе до начала работы. Промпт нужен, когда меняется подход: тогда Claude перепроверит evidence.</p>
+      <div class="callout">Одобрение — не вежливое «ок». Это решение, что scope и риски приняты, и на review спросят с вас.</div>
+      <p>Самое неочевидное место — передача в реализацию. Обычное <code>Yes</code> запускает правки в этой же сессии со всем planning-контекстом: отвергнутый фильтр, три версии плана, вывод поиска. Для реализации это шум. Чистых исходов два:</p>
+      <ul>
+        <li><code>Yes, clear context and ...</code> — настройка <code>showClearContextOnPlanAccept: true</code> добавляет пункт первым: план одобрен, контекст очищен, реализация по одному плану;</li>
+        <li><code>Esc</code> на экране одобрения — план остаётся в файле, вы выходите и открываете новую сессию на рабочей ветке.</li>
+      </ul>
+      <pre><code>mv docs/plans/&lt;generated-name&gt;.md docs/plans/issue-731-plan.md
+git switch -c bugfix/issue-731-cancelled-in-active
+claude</code></pre>
+      <pre><code>Прочитай docs/specs/issue-731.md и docs/plans/issue-731-plan.md.
+Реализуй только slice 1. К slice 2 не переходи.</code></pre>
+      <p>Чек-лист готовности плана до первой правки:</p>
+      <ul>
+        <li>SPEC в <code>docs/specs/issue-731.md</code>; решения из тикета нет в Acceptance criteria;</li>
+        <li>у каждого unknown есть owner; блокирующие сняты или записаны как stop;</li>
+        <li>план в <code>docs/plans/issue-731-plan.md</code> помещается на экран; <code>Based on</code> совпадает с текущим commit;</li>
+        <li>у каждого risk есть check и stop;</li>
+        <li>каждый slice двигает criterion или снимает risk;</li>
+        <li>реализация стартует в чистом контексте и на ветке.</li>
+      </ul>
+      <p>Список можно отдать Claude: «пройди план по этому чек-листу и покажи пробелы» — пропущенный stop он найдёт быстрее. Но галочки ставите вы. На review спросят не «что сказал Claude», а «почему вы это одобрили».</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Investigation Note — карта, а не маршрут.</li>
@@ -281,6 +323,10 @@ GlobalExceptionHandler.java, OrderControllerWebTest.java.
         <li>Три артефакта: intake — что за задача, investigation — где живёт, plan — что и в каком порядке.</li>
         <li>План должен читаться отдельно и помогать следующей фазе.</li>
         <li>Облачный план утверждается по той же схеме, а не автоматически.</li>
+        <li>План живёт в <code>docs/plans</code> через <code>plansDirectory</code>; <code>Based on</code> фиксирует commit и SPEC.</li>
+        <li>Revise — конкретные границы, а не «сделай лучше».</li>
+        <li>Реализация стартует в чистом контексте и только с одного slice.</li>
+        <li>Чек-лист готовности плана проверяет человек, даже если Claude показывает пробелы.</li>
       </ul>
     </section>
 

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Уровень 17 — контрольные вопросы по issue-to-PR: intake, investigation, plan, PR slices и human checkpoints.">
+  <title>Уровень 17 — контрольные вопросы — Claude Code</title>
+  <style>
+    :root { color-scheme: dark; --bg:#111318; --panel:#1a1e26; --text:#f1f2f4; --muted:#a5adba; --accent:#f5a66b; --line:#303642; --green:#a8d8a0; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 0,#33261f 0,transparent 34rem),var(--bg); color:var(--text); font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(920px,calc(100% - 36px)); margin:0 auto; padding:48px 0 80px; }
+    h1 { margin:18px 0 22px; font-size:clamp(2rem,6vw,3.4rem); line-height:1.08; letter-spacing:-.04em; }
+    h2 { margin:38px 0 14px; padding-top:18px; border-top:1px solid var(--line); font-size:1.35rem; }
+    p { margin:12px 0; }
+    ol, ul { margin:10px 0; padding-left:1.5rem; }
+    li { margin:10px 0; }
+    strong { color:#fff; }
+    code { color:var(--green); }
+    a { color:var(--accent); }
+    footer { margin-top:40px; color:var(--muted); font-size:.9rem; }
+    @media (max-width:620px) { main { padding-top:30px; } h1 { font-size:2rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a> <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a></nav>
+    <h1>Уровень 17 — контрольные вопросы</h1>
+<p>Контрольный блок по 5 лекциям уровня 17: 30 открытых вопросов с короткими ответами и ссылками на конспекты. 25 базовых покрывают issue-to-PR, intake, investigation, plan и slices, 5 прикладных — масштаб, SPEC, передачу, облачный план и практику.</p>
+<h2>Лекция 1 — Issue-to-PR workflow</h2>
+<ol start="1">
+  <li><strong>Какой полный маршрут issue-to-PR описывает лекция?</strong><br>
+    Issue → Issue Intake Note → Investigation Note → Implementation Plan → PR slices → код и проверки → diff review → PR. Код — только часть маршрута; до approved plan изменения не начинаются.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Почему сырой тикет нельзя считать готовой задачей?</strong><br>
+    В нём смешаны факты, ожидания и чужая гипотеза о реализации. Предложенный fix — гипотеза, а не acceptance criterion. Если начать с кода, можно аккуратно починить не ту проблему.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Как разделяются роли Claude Code и человека в issue-to-PR loop?</strong><br>
+    Claude читает issue, ищет файлы и тесты, предлагает план, перечисляет риски и помогает с verification. Человек решает, достаточно ли понята задача, какой scope принять, какой план утвердить, какие риски допустимы и можно ли merge.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Почему bug fix, feature и refactor идут одним маршрутом?</strong><br>
+    Меняется не workflow, а acceptance criterion. Bug fix: баг воспроизводился до и не воспроизводится после. Feature: новый сценарий или поведение. Refactor: behavior preserved, внешнее поведение не меняется. Маршрут intake → investigation → plan → slices остаётся.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какие артефакты не дают задаче расползтись?</strong><br>
+    Issue Intake Note, Investigation Note, Implementation Plan и PR slices. Intake отделяет факты от гипотез, investigation привязывает к коду, plan фиксирует scope и проверки, slices режут работу на reviewable единицы.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+</ol>
+<h2>Лекция 2 — Issue Intake Note</h2>
+<ol start="6">
+  <li><strong>Какие восемь полей содержит Issue Intake Note?</strong><br>
+    Problem, User impact, Known evidence, Requirements, Assumptions, Open questions, Out of scope, Risk notes. Хороший intake честно показывает неопределённость, а не скрывает её.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Как отличить симптом от причины и предложенного решения?</strong><br>
+    500 — это симптом, причина пока неизвестна. «Нужно вернуть 400» — вероятно assumption, а не факт. «Добавить проверку в OrderController» — гипотеза автора тикета, а не требование. Гипотезу помечают как hypothesis, пока не подтвердили.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Почему assumptions и open questions — признак зрелого intake?</strong><br>
+    Они показывают, где доказательств пока нет. Плохой intake скрывает неопределённость и создаёт ложную уверенность. Хороший — делает её видимой, чтобы investigation или владелец области её сняли.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Как проводить интервью до SPEC и что делать с ответом «не знаю»?</strong><br>
+    Claude задаёт вопросы по Goal, Acceptance criteria, Risks и Non-goals, пока не сможет написать SPEC. «Не знаю» — полноценный ответ: он записывается в Risks как open question, а не додумывается. SPEC сохраняют до plan mode.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Что значит «неизвестность получает owner»?</strong><br>
+    У каждого unknown есть owner и способ снятия: Claude в plan mode, tech lead, человек. Блокирующие unknowns, например публичный API или модель статусов, останавливают до плана. Ответ владельца становится строкой SPEC, а не памятью сессии.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+</ol>
+<h2>Лекция 3 — plan-mode investigation</h2>
+<ol start="11">
+  <li><strong>Почему расследование идёт раньше правки?</strong><br>
+    Plan mode позволяет читать, искать и собирать evidence без edits. Сначала понять, потом менять. Это защищает от «заодно улучшил», изменения API и поломки соседних сценариев.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что входит в Investigation Note?</strong><br>
+    Релевантные файлы, точки входа, ключевые методы, существующие тесты, вероятные точки изменения, evidence, риски и unknowns. Документ должен читаться за две минуты и не быть романом о архитектуре.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Как отличать evidence, hypothesis, assumption и unknown?</strong><br>
+    Evidence подтверждено кодом или воспроизведением. Hypothesis — обоснованное предположение, требующее проверки. Assumption — допущение, например ожидание frontend. Unknown — ещё не проверено. Статус обязателен у каждого вывода.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Какую роль играет reviewer-agent в investigation?</strong><br>
+    Он вторая пара глаз: проверяет, есть ли evidence под каждым выводом, слабые места помечает как unknown, не предлагает реализацию и не редактирует код. Он не выносит приговор — решение остаётся за человеком.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Какие unknowns допустимы, а какие блокируют переход к плану?</strong><br>
+    Рабочие unknowns вроде «уточнить текст ошибки» допустимы и фиксируются как assumption. Блокирующие — публичный API, shared-метод, схема данных, скрытое использование в других потоках — требуют доисследования или вопроса владельцу области.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+</ol>
+<h2>Лекция 4 — Implementation Plan</h2>
+<ol start="16">
+  <li><strong>Почему Investigation Note — карта, а не маршрут?</strong><br>
+    Она показывает, где живёт проблема: файлы, методы, тесты, evidence. Но не говорит, что именно менять, в каком порядке, чем проверять и когда остановиться. Implementation Plan превращает карту в утверждённый маршрут.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Что означает approved plan и какие секции он содержит?</strong><br>
+    Approved — человек принял риск и границы, а не просто согласился с красивым текстом. Секции: Goal, Scope, Non-goals, Affected files, Ordered steps, Risks, Verification strategy, Stop conditions, Rollback note.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Зачем нужен task risk list и как он связан со stop conditions?</strong><br>
+    Риски называют до кода: что можно сломать, severity и реакция. Серьёзный риск, при котором нужно остановиться, дублируется в stop conditions. Обычно достаточно 3–6 реальных рисков; риск без реакции бесполезен.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Что считается хорошей verification strategy?</strong><br>
+    Конкретные команды, targeted tests, ручные проверки и наблюдаемый результат, привязанные к acceptance criteria. Проверяется не только fix, но и отсутствие регрессии. «Погонять тесты» — не стратегия. Для goal-driven работы нужен машинно-проверяемый финиш.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Как план попадает в файл, ревизуется и передаётся в реализацию?</strong><br>
+    <code>plansDirectory</code> задаёт <code>docs/plans</code>; plan mode пишет файл, но не сохраняет произвольные файлы. На approval: <code>Yes auto</code>, <code>Yes manual</code>, <code>No keep planning</code>. Revise задаёт конкретные границы. Чистая передача — <code>Yes, clear context</code> или <code>Esc</code> и новая сессия на ветке, только slice 1.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+</ol>
+<h2>Лекция 5 — PR slices</h2>
+<ol start="21">
+  <li><strong>Чем PR slice отличается от Implementation Plan?</strong><br>
+    Plan отвечает «что и почему», slice — «какую минимальную порцию можно независимо проверить и отревьюить». Slice — логическая единица контроля, не обязательно отдельный PR.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Какие признаки делают slice хорошим?</strong><br>
+    Одно намерение, узкая зона файлов, один понятный check, отдельный откат, понятность для ревьюера. Slice описывается одной фразой без «и ещё». Это может быть regression check, contract или docs, не только код.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Как slice привязывается к acceptance criteria и проверке?</strong><br>
+    Каждый slice двигает один acceptance criterion или снимает один риск. У него есть свой check и stop condition. Если slice нельзя проверить осмысленным действием, он не готов к работе.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Почему первым slice для issue #482 предлагается regression check?</strong><br>
+    Он фиксирует проблему до изменения кода: воспроизводит 500 на пустом items[]. Это создаёт точку опоры и не даёт следующему slice превратиться в магию. Только потом идут domain validation, HTTP mapping и docs.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Что такое reviewable implementation path и как reviewer проверяет декомпозицию?</strong><br>
+    Это цепочка slices, где каждый шаг понятен, проверяем и откатываем. Reviewer смотрит не код, а декомпозицию: одна идея на slice, явный check, отсутствие скрытого refactor/cleanup, связь с AC или риском.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+<h2>Прикладные сценарии</h2>
+<ol start="26">
+  <li><strong>Как выбрать масштаб процесса: tiny, multi-file или high-risk?</strong><br>
+    По цене ошибки, а не по размеру diff. Tiny — опечатка, один check. Multi-file — UI/API/tests, полный маршрут и SPEC. High-risk — модель статусов, оплата, миграции; полный маршрут плюс review владельца и жёсткие stop conditions. Не уверен — начни с breakdown.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Как в SPEC не протащить предложенный в тикете fix?</strong><br>
+    Пометить его как hypothesis в breakdown и не включать в Acceptance criteria. Acceptance criteria описывают наблюдаемый результат, а не файл или способ реализации. Если fix попал в AC, план будет добросовестно реализовывать чужую гипотезу.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Почему обычное <code>Yes</code> под планом не всегда лучший путь к реализации?</strong><br>
+    Оно запускает правки в той же сессии со всем planning-контекстом: отвергнутый фильтр, версии плана, вывод поиска. Чище — <code>Yes, clear context</code> или <code>Esc</code> и новая сессия на ветке с чтением SPEC и plan, только slice 1.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Когда облачный планировщик уместен, а когда нет?</strong><br>
+    Уместен для большого multi-module контекста, миграций, high-risk и параллельной работы. Не уместен для маленьких задач, чувствительных данных, невалидируемого плана и срочного hotfix. Планировщик предлагает — человек утверждает.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что доказывает успех практики issue-to-PR?</strong><br>
+    По документам видно, что именно решили, почему и где остановились до кода: breakdown с гипотезами, SPEC без fix в AC, investigation с evidence, approved plan с рисками/checks/stops и slices с AC/risk. Код не изменён, передача в реализацию описана.<br>
+    → <a href="../practice/index.html">Практика вебинара</a>
+  </li>
+</ol>
+<h2>Статус</h2>
+<ul>
+  <li>30 вопросов покрывают все 5 лекций уровня 17 и практику вебинара.</li>
+  <li>Вопросы синхронизированы с презентацией вебинара 13.</li>
+  <li>Практика вебинара: <a href="../practice/index.html">Issue-to-PR: SPEC, plan и slices</a>.</li>
+  <li>Аудит покрытия: <a href="../COVERAGE.md">COVERAGE.md</a>.</li>
+  <li>При изменении лекций этот файл нужно обновлять вместе с ними.</li>
+</ul>
+    <footer>Уровень 17 · Claude Code · контрольные вопросы</footer>
+  </main>
+</body>
+</html>

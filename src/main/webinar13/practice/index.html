@@ -101,7 +101,8 @@
 
     <section>
       <h2>Шаг 1. Разбор тикета</h2>
-      <p>Создайте <code>docs/issues/issue-731-breakdown.md</code>. Попросите Claude разложить тикет, но не менять код:</p>
+      <p>Создайте <code>docs/issues/issue-731-breakdown.md</code>. Сначала определите масштаб: <code>tiny</code>, <code>multi-file</code> или <code>high-risk</code>. Для #731 начните с <code>multi-file</code>, потому что неизвестно, кто ещё использует endpoint. Запишите выбор и причину в начале breakdown.</p>
+      <p>Попросите Claude разложить тикет, но не менять код:</p>
       <pre><code>Прочитай issue #731 (текст ниже).
 Разложи его на fact, expected, hypothesis, unknown.
 Решение, предложенное в тикете, запиши как hypothesis.
@@ -217,7 +218,7 @@ Steps:
 
     <section>
       <h2>Шаг 7. Revise и slices</h2>
-      <p>На экране одобрения выберите <code>No, keep planning</code> и дайте конкретные правки:</p>
+      <p>На экране одобрения выберите <code>No, keep planning</code>, дайте конкретные правки и запишите их в <code>docs/plans/issue-731-plan-review.md</code>:</p>
       <pre><code>Убери frontend-фильтр из approach, даже как запасной вариант.
 Шаг 3: mobile проверяем существующим contract test, не ручным прогоном.
 Добавь stop: меняется форма ответа endpoint.</code></pre>

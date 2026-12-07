@@ -10,8 +10,10 @@
 - [Лекция 4 — Implementation Plan: риски и проверки](lecture4/index.html)
 - [Лекция 5 — Декомпозиция задачи на PR slices](lecture5/index.html)
 
-## Практика вебинара
+## Дополнительно
 
-- [Issue-to-PR: SPEC, plan и slices](../practice/index.html)
+- [Контрольные вопросы уровня 17](CONTROL_QUESTIONS.html)
+- [Практика вебинара — issue-to-PR](../practice/index.html)
+- [Аудит покрытия презентации](../COVERAGE.md)
 
 Материалы уровня будут добавляться по мере разбора следующих лекций вебинара 13.
