@@ -10,6 +10,7 @@
 - [Лекция 2 — Issue Intake Note: разбор тикета](level17/lecture2/index.html)
 - [Лекция 3 — Plan-mode investigation для issue](level17/lecture3/index.html)
 - [Лекция 4 — Implementation Plan: риски и проверки](level17/lecture4/index.html)
+- [Лекция 5 — Декомпозиция задачи на PR slices](level17/lecture5/index.html)
 
 Дополнительно:
 
@@ -24,5 +25,6 @@
 - Добавлена лекция 2 уровня 17: Issue Intake Note, разделение фактов и гипотез, симптом vs причина, шаблон intake и readiness checklist.
 - Добавлена лекция 3 уровня 17: plan-mode investigation, Investigation Note, evidence vs hypothesis, reviewer-agent, unknowns и облачный планировщик.
 - Добавлена лекция 4 уровня 17: approved Implementation Plan, task risk list, verification strategy, stop conditions и rollback notes.
+- Добавлена лекция 5 уровня 17: декомпозиция на PR slices, одно намерение, AC/risk, check, stop и reviewable implementation path.
 - Ссылка на презентацию вебинара добавлена.
 - Добавлена отдельная практика вебинара 13: issue-to-PR с breakdown, SPEC, owner unknowns, plan mode, risks/checks/stops и slices.

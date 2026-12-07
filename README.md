@@ -20,7 +20,7 @@
 - **Вебинар 10** — уровень 14, лекции 1–5: tool capability preflight, шесть сценариев tool integration, hooks event/matcher/handler, лестница раскатки и debugging/recovery; практика «Три хука на три группы», 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 11** — уровень 15, лекции 1–5: уровни параллельности, fitness check, agent teams, orchestration patterns, делегирование и границы ответственности; практика research-workflow, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, 30 контрольных вопросов, презентация синхронизирована.
-- **Вебинар 13** — уровень 17, лекции 1–4: issue-to-PR workflow, intake, plan-mode investigation, Implementation Plan с рисками и проверками, PR slices; практика issue-to-PR, презентация добавлена.
+- **Вебинар 13** — уровень 17, лекции 1–5: issue-to-PR workflow, intake, plan-mode investigation, Implementation Plan, PR slices и reviewable implementation path; практика issue-to-PR, презентация добавлена.
 
 ## Навигация
 

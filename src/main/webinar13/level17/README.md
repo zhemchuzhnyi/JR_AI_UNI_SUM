@@ -8,6 +8,7 @@
 - [Лекция 2 — Issue Intake Note: разбор тикета](lecture2/index.html)
 - [Лекция 3 — Plan-mode investigation для issue](lecture3/index.html)
 - [Лекция 4 — Implementation Plan: риски и проверки](lecture4/index.html)
+- [Лекция 5 — Декомпозиция задачи на PR slices](lecture5/index.html)
 
 ## Практика вебинара
 
