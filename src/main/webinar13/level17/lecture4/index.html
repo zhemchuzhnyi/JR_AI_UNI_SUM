@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Implementation Plan: риски и проверки — approved plan, секции, task risk list, verification strategy, stop conditions и rollback notes.">
+  <title>Claude Code — 17 уровень, лекция 4</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    .warning { color: var(--warn); }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../lecture3/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a></nav>
+    <header>
+      <div class="eyebrow">Implementation Plan</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">17 уровень · лекция 4</div>
+    </header>
+
+    <div class="lead">
+      Investigation Note — карта, а не маршрут. Implementation Plan утверждает человек: goal, scope, non-goals, steps, risks, verification, stops и rollback. Без approved плана код не начинается.
+    </div>
+
+    <section>
+      <h2>1. Карта — ещё не маршрут</h2>
+      <p>После исследования кодовой базы легко поймать обманчивое чувство, что задача почти решена: осталось набрать пару строк и принять аплодисменты. На практике именно в этот момент чаще всего начинается локальный хаос: вы поняли, где менять, но не что именно и не в каком порядке.</p>
+      <p>Investigation Note отвечает на вопрос «Где живёт проблема?». Но это ещё не план — это карта местности, а не маршрут. Карта показывает мост и реку, но не говорит, ехать через мост или объезжать, потому что он в ремонте. С кодом так же: баг связан с <code>OrderController</code>, <code>OrderService</code>, <code>GlobalExceptionHandler</code> и тестами checkout — но где ставить защиту, как вернуть 400 и чем доказать, что валидный checkout не сломан, ещё непонятно.</p>
+      <pre><code>Issue Intake Note
+  → Investigation Note
+  → Approved plan
+  → только потом изменения</code></pre>
+      <p>Если перескочить через утверждённый план, Claude превращается в очень старательного помощника, который отремонтирует полквартиры, пока вы просили подтянуть дверную ручку. Он не злой, он помогает слишком широко. Ваша задача — дать ему не только направление, но и границы.</p>
+    </section>
+
+    <section>
+      <h2>2. Слово approved решает всё</h2>
+      <p>Implementation Plan — не документ «для порядка» и не любовь к табличкам, а согласованный человеком черновик будущей реализации. Живёт рядом с Issue Intake Note или отдельным блоком в <code>TASK_SPEC.md</code>. Смысл один: до старта кодовых изменений вы фиксируете маршрут и проверяете, что он адекватен.</p>
+      <p><strong>Approved</strong> здесь особенно важно. Черновик Claude соберёт хороший, но утверждает человек: он принимает риск, соглашается на границы и отвечает, что план решает нужную проблему, а не просто выглядит убедительно. «Выглядит убедительно» — опасная категория.</p>
+      <table>
+        <thead><tr><th>Что в плане</th><th>На какой вопрос вы отвечаете</th></tr></thead>
+        <tbody>
+          <tr><td>Цель</td><td>Мы действительно лечим нужную проблему, а не соседний симптом?</td></tr>
+          <tr><td>Scope</td><td>Изменения остаются в разумных границах?</td></tr>
+          <tr><td>Non-goals</td><td>Понятно, что мы не делаем «заодно»?</td></tr>
+          <tr><td>Риски</td><td>Мы понимаем, что можем сломать?</td></tr>
+          <tr><td>Проверки</td><td>У нас есть реальный способ доказать результат?</td></tr>
+          <tr><td>Stop conditions</td><td>Понятно, когда надо остановиться, а не «дожимать»?</td></tr>
+        </tbody>
+      </table>
+      <p>Черновик плана удобно заказывать у Claude в прямой форме:</p>
+      <pre><code>Подготовь черновик плана по задаче про empty cart в checkout.
+Не меняй код.
+Верни: goal, scope, non-goals, affected files, steps, risks,
+verification strategy, stop conditions.
+Если доказательств не хватает, пометь unknown, а не угадывай.</code></pre>
+      <p>Планы не обязаны вдохновлять — они обязаны экономить вам ошибки.</p>
+    </section>
+
+    <section>
+      <h2>3. Каждая секция — на свой вопрос</h2>
+      <p>Хороший Implementation Plan одновременно простой и дисциплинирующий. Лишней философии нет, зато каждая секция отвечает на отдельный практический вопрос. Если секция отсутствует — почти всегда дырка, через которую позже вылезет scope creep или непроверенный риск.</p>
+      <p>Задача: при <code>POST /api/orders</code> с пустым списком товаров backend возвращает 500, а должен 400 с понятной validation error.</p>
+      <table>
+        <thead><tr><th>Секция</th><th>Что означает по-человечески</th><th>Пример для Commerce OS</th></tr></thead>
+        <tbody>
+          <tr><td>Goal</td><td>Что именно должно стать лучше</td><td>Пустая корзина не валит checkout в 500, API возвращает понятную validation error</td></tr>
+          <tr><td>Scope</td><td>Где работаем</td><td>Валидация empty cart, error mapping и релевантные тесты</td></tr>
+          <tr><td>Non-goals</td><td>Что не делаем заодно</td><td>Не редизайним корзину, не меняем UX непустого checkout, не трогаем unrelated pricing logic</td></tr>
+          <tr><td>Affected files</td><td>Какие файлы вероятнее всего затронем</td><td><code>OrderService</code>, <code>GlobalExceptionHandler</code>, <code>OrderControllerWebTest</code>, при необходимости <code>OrderController</code></td></tr>
+          <tr><td>Ordered steps</td><td>В каком порядке двигаемся</td><td>Сначала empty cart test, потом доменная проверка, потом HTTP-ответ</td></tr>
+          <tr><td>Risks</td><td>Что может пойти не так</td><td>Можно задеть валидный checkout или общий формат ошибок</td></tr>
+          <tr><td>Verification strategy</td><td>Как докажем результат</td><td>Автотесты + воспроизводимый запрос с пустым <code>items[]</code></td></tr>
+          <tr><td>Stop conditions</td><td>В каких случаях не продолжаем</td><td>Нужна общая переделка error schema, меняется shared pricing behavior, diff лезет в соседние модули</td></tr>
+          <tr><td>Rollback note</td><td>Как откатываемся</td><td>Изменение влезает в один логический откат без схемных правок</td></tr>
+        </tbody>
+      </table>
+      <p>Фрагмент плана:</p>
+      <pre><code>## Цель
+Не давать POST /api/orders с пустым items[] падать в 500;
+вернуть понятную validation error.
+## Область изменений
+Проверка empty cart в checkout, error mapping и связанные тесты.
+## Не-цели
+Не меняем UI корзины, happy-path checkout и unrelated pricing code.
+## Затронутые файлы
+OrderService, GlobalExceptionHandler, OrderControllerWebTest
+и при необходимости точка входа в OrderController.</code></pre>
+      <p>Не копируйте в план весь Issue Intake Note и Investigation Note. План — рабочий документ для реализации, а не архив узнанного. Если 90% текста повторяют уже найденные факты, перед вами не маршрут, а пересказ прошлых шагов самому себе.</p>
+    </section>
+
+    <section>
+      <h2>4. Task risk list: риски лучше назвать до кода</h2>
+      <p>Список рисков кажется скучным ровно до первого раза, когда вы его не написали, — тогда риски превращаются в сюрпризы в ветке, тестах и чате команды. Хороший task risk list — не драматизация, а инженерная честность: изменение задевает не только тот кусок, который вы чините.</p>
+      <table>
+        <thead><tr><th>Риск</th><th>Severity</th><th>Почему это важно</th><th>Что делаем</th></tr></thead>
+        <tbody>
+          <tr><td>Изменится поведение валидного checkout</td><td>Medium</td><td>Можно зацепить happy-path с непустыми <code>items[]</code></td><td>Ограничиваем проверку empty cart и отдельно проверяем happy-path</td></tr>
+          <tr><td>Сломается ожидание frontend по формату ошибки</td><td>Medium</td><td>UI может быть завязан на текущую shape response</td><td>Не меняем контракт ошибки шире необходимого без согласования</td></tr>
+          <tr><td><code>calculateTotal()</code> используется ещё где-то</td><td>Medium</td><td>Новая защита может задеть другой сценарий</td><td>Проверяем все usages до правки</td></tr>
+          <tr><td>Нужен общий передел error mapping</td><td>High</td><td>Это больше одной локальной bugfix-задачи</td><td>Ставим stop condition и не продолжаем «заодно»</td></tr>
+          <tr><td>Diff полезет в unrelated checkout/pricing файлы</td><td>Low/Medium</td><td>Задача теряет читаемость и форму для отката</td><td>Сужаем scope и пересматриваем steps</td></tr>
+        </tbody>
+      </table>
+      <p>Риск без реакции почти бесполезен. «Может сломаться формат ошибки» без того, как это заметить и что делать, — тревожная мысль в красивой упаковке.</p>
+      <p>Список не должен быть бесконечным. Для обычной задачи хватает трёх-шести реальных рисков. Если их двадцать, либо задача слишком широкая, либо вы записываете всё подряд.</p>
+      <div class="callout">Если риск настолько серьёзен, что при его наступлении вы обязаны остановиться, он должен попасть не только в risk list, но и в stop conditions.</div>
+    </section>
+
+    <section>
+      <h2>5. Verification strategy: как доказать результат</h2>
+      <p>Без verification strategy у вас остаётся только надежда. Надежда — прекрасное человеческое чувство и очень слабый технический инструмент.</p>
+      <p>Слово strategy не про многостраничную QA-методологию. На этом уровне это приземлённый ответ: что именно мы запускаем, проверяем и считаем достаточным доказательством.</p>
+      <pre><code>## Стратегия проверки
+1. Запустить targeted web/API test на POST /api/orders с пустым items[].
+2. Добавить сценарий: empty cart возвращает 400, а не 500.
+3. Проверить ручным запросом, что response body остаётся
+   в согласованном validation format.
+4. Убедиться, что валидный checkout с непустым items[]
+   ведёт себя как раньше.
+5. Если выяснится, что нужен общий redesign error schema,
+   остановиться.</code></pre>
+      <p>Хорошая strategy конкретна. «Погонять тесты» — плохая: не говорит, какие тесты, на каком уровне и что считается успехом. «Добавить сценарий, где empty cart возвращает 400, а не 500» — измеряемо, понятно и привязано к задаче.</p>
+      <p>Не путайте verification strategy с полным дизайном тестов. Здесь фиксируется нижний контракт проверки: что вы должны увидеть, чтобы честно сказать «изменение работает и не разнесло соседнее поведение».</p>
+      <p>Ручная проверка допустима, если она узкая и воспроизводимая:</p>
+      <ul>
+        <li>плохо: «потыкать руками, вроде ок»;</li>
+        <li>нормально: «отправить <code>POST /api/orders</code> с пустым <code>items[]</code> и убедиться, что приходит согласованная validation error».</li>
+      </ul>
+      <p>Если задача подходит для работы по цели, verification strategy должна содержать машинно-проверяемое условие финиша: команды и ожидаемые результаты, по которым автоматический цикл понимает завершение. Тогда план становится спецификацией для <code>/goal</code> или скриптованного цикла <code>claude -p</code> (точное имя и доступность зависят от версии). Если хотя бы один пункт готовности субъективен, условие делится на машинную часть и человеческое одобрение.</p>
+    </section>
+
+    <section>
+      <h2>6. Stop conditions и rollback notes</h2>
+      <p>Stop conditions — не пессимизм, а способ не испортить хороший план, когда реальность перестаёт совпадать с ожиданиями. Это заранее написанное разрешение себе не героически импровизировать.</p>
+      <table>
+        <thead><tr><th>Если произошло это</th><th>Что это означает</th><th>Правильное действие</th></tr></thead>
+        <tbody>
+          <tr><td>Нужно менять общий формат ошибок для checkout или нескольких контроллеров</td><td>Задача стала шире исходного scope</td><td>Остановиться и вынести в отдельное решение</td></tr>
+          <tr><td>Empty cart допустим в другом flow, например draft-order</td><td>Доменное правило неоднозначно</td><td>Не продолжать без согласования поведения</td></tr>
+          <tr><td>Изменения полезли в shared pricing logic или unrelated checkout-модули</td><td>План был слишком оптимистичным</td><td>Пересмотреть scope и affected files</td></tr>
+          <tr><td>Тесты падают за пределами empty-cart сценария</td><td>Изменение затронуло соседнее поведение</td><td>Не «чинить по цепочке», а вернуться к plan</td></tr>
+        </tbody>
+      </table>
+      <p>Rollback note нужен для обычной инженерной гигиены: вы заранее отвечаете, как возвращаетесь назад, если решение окажется плохим.</p>
+      <pre><code>## Заметка про откат
+Изменение должно помещаться в один логический откат.
+Схемных и data-миграций в рамках задачи не допускается.
+Если новая обработка empty cart ведёт себя неверно,
+мы откатываем локальный fix целиком и возвращаемся
+к последнему стабильному поведению ветки без каскадных изменений.</code></pre>
+      <p>Чем скучнее rollback note, тем лучше. Если для отката нужна отдельная баллада о доблести и жертвах, задача с самого начала была слишком широкой.</p>
+    </section>
+
+    <section>
+      <h2>7. Три артефакта — три вопроса</h2>
+      <p>Когда документов вокруг задачи становится больше одного, начинается путаница: везде есть goal, risks и files. Полезно один раз разложить роли.</p>
+      <table>
+        <thead><tr><th>Артефакт</th><th>На какой вопрос отвечает</th><th>Что в нём главное</th></tr></thead>
+        <tbody>
+          <tr><td>Issue Intake Note</td><td>Что это вообще за задача?</td><td>Проблема, влияние, требования, assumptions, open questions</td></tr>
+          <tr><td>Investigation Note</td><td>Где эта задача живёт в коде?</td><td>Файлы, функции, тесты, точки изменения, evidence</td></tr>
+          <tr><td>Implementation Plan</td><td>Что именно делаем и в каком порядке?</td><td>Scope, non-goals, affected files, ordered steps, risks</td></tr>
+          <tr><td>Verification strategy</td><td>Чем докажем, что решение сработало?</td><td>Команды, тесты, ручные проверки, критерии остановки</td></tr>
+        </tbody>
+      </table>
+      <p>Соблазнительно написать intake, investigation, а потом вставить всё в план копипастой и добавить заголовок Plan. Не делайте так. Читателю придётся выкапывать из длинного текста то, что нужно прямо сейчас. План должен быть короче, суше и практичнее. Он не объясняет всю историю задачи — он помогает безопасно пройти следующую фазу.</p>
+      <p>Хороший критерий: если открыть только план, должно быть ясно, что менять, где менять, что не трогать, чем проверять и когда останавливаться. Если для этого нужно перелистывать три страницы контекста, план недожат.</p>
+    </section>
+
+    <section>
+      <h2>8. Сквозной пример Commerce OS: approved plan</h2>
+      <p>Intake и investigation уже сделаны. Теперь из них рождается утверждённый человеком план. Сначала попросите Claude собрать черновик:</p>
+      <pre><code>На основе intake и investigation подготовь черновик плана.
+Не меняй код.
+Нужно вернуть только:
+goal, scope, non-goals, affected files, ordered steps,
+task risk list, verification strategy, stop conditions.
+Не придумывай то, чего нет в evidence.</code></pre>
+      <p>После этого правите черновик глазами инженера, а не человека, которому хочется нажать Enter и увидеть diff.</p>
+      <pre><code>## Цель
+Не давать POST /api/orders с пустым items[] падать в 500;
+вернуть согласованную validation error на HTTP-уровне.
+## Область изменений
+Валидация empty cart в checkout, error mapping и связанные API tests.
+## Не-цели
+Не меняем UI корзины, happy-path checkout и unrelated pricing logic.
+## Затронутые файлы
+OrderService.java, OrderController.java,
+GlobalExceptionHandler.java, OrderControllerWebTest.java.
+## Упорядоченные шаги
+1. Добавить reproducing check для POST /api/orders с пустым items[].
+2. Закрыть empty-cart validation рядом с calculateTotal(),
+   не меняя unrelated pricing behavior.
+3. Переиспользовать текущий error mapping или минимально расширить его,
+   чтобы вернуть 400 вместо 500.
+4. Прогнать targeted tests и воспроизводимый запрос;
+   подтвердить, что валидный checkout unchanged.</code></pre>
+      <p>Добавляем риски и проверку:</p>
+      <pre><code>## Список рисков задачи
+- medium: можно задеть shared callers calculateTotal()
+- medium: фронтенд может зависеть от текущего error format
+- high: если для фикса нужен общий redesign error schema,
+  задача выходит за scope
+## Стратегия проверки
+- targeted web/API test на empty cart
+- ручной POST /api/orders с пустым items[]
+- подтверждение, что валидный checkout с непустыми товарами
+  не изменил поведение
+## Условия остановки
+- нужен общий redesign error schema
+- неясны shared callers calculateTotal()
+- diff уходит в unrelated checkout/pricing модули</code></pre>
+      <p>Можно прогнать план через reviewer-agent:</p>
+      <pre><code>Проверь черновик плана как reviewer.
+Смотри только на полноту и границы:
+есть ли лишний scope, не пропущены ли риски,
+привязаны ли шаги к verification.
+Код не меняй.</code></pre>
+      <p>Уверенное «кажется, мы поняли задачу» превращается в спокойное «мы знаем, что именно делаем, чем рискуем и как поймём, что сделали правильно». Это документ, который можно показать другому инженеру, обсудить, поправить, разрезать на reviewable slices и только потом отдавать в реализацию.</p>
+      <p>Отдельный случай — план из облачного планировщика (<code>/ultraplan</code>). Формат обычно сразу содержит план, риски и стратегию проверки, часто с заметками самопроверки. Читать и утверждать его нужно по той же схеме: границы, non-goals, файлы, шаги, риски, проверки. Облачный планировщик не заменяет одобрение — он ускоряет черновую проработку и расширяет контекст.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Investigation Note — карта, а не маршрут.</li>
+        <li>Implementation Plan утверждает человек; approved значит принятие риска и границ.</li>
+        <li>Секции плана: Goal, Scope, Non-goals, Affected files, Ordered steps, Risks, Verification, Stop conditions, Rollback note.</li>
+        <li>Каждая секция отвечает на свой вопрос; отсутствующая секция — дырка.</li>
+        <li>Не копируйте intake и investigation в план; план короче и практичнее.</li>
+        <li>Task risk list: 3–6 реальных рисков, у каждого severity и реакция.</li>
+        <li>Серьёзный риск дублируется в stop conditions.</li>
+        <li>Verification strategy конкретна: команды, тесты, ручные проверки, критерии успеха.</li>
+        <li>«Погонять тесты» — не verification strategy.</li>
+        <li>Stop conditions — заранее разрешённая граница, а не пессимизм.</li>
+        <li>Rollback note должен быть скучным и помещаться в один логический откат.</li>
+        <li>Три артефакта: intake — что за задача, investigation — где живёт, plan — что и в каком порядке.</li>
+        <li>План должен читаться отдельно и помогать следующей фазе.</li>
+        <li>Облачный план утверждается по той же схеме, а не автоматически.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> собрать approved Implementation Plan для issue #482 с рисками, проверками, stop conditions и rollback note.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В вымышленном Workflow Kit создайте <code>issue-482/implementation-plan.md</code>. Возьмите intake и investigation из предыдущих практик или кратко восстановите их.</li>
+        <li>Заполните секции: Goal, Scope, Non-goals, Affected files, Ordered steps, Task risk list, Verification strategy, Stop conditions, Rollback note.</li>
+        <li>В risk list оставьте 3–6 реальных рисков. Для каждого укажите severity и реакцию. Риски, при которых нужно остановиться, продублируйте в stop conditions.</li>
+        <li>Напишите verification strategy конкретно: targeted test, ручной запрос, проверка happy-path. Убедитесь, что каждый шаг плана привязан к проверке.</li>
+        <li>Проведите reviewer-проход по плану: лишний scope, пропущенные риски, субъективные проверки. Исправьте. Проверьте, что план читается отдельно и не пересказывает intake/investigation. Если Claude Code недоступен, выполните всё вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> соберите план вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В плане есть все девять секций.</li>
+        <li>Goal описывает наблюдаемое улучшение, а не «сделать красиво».</li>
+        <li>Non-goals и stop conditions явно ограничивают scope.</li>
+        <li>В risk list 3–6 рисков, у каждого severity и реакция.</li>
+        <li>Verification strategy содержит конкретные команды/проверки.</li>
+        <li>Rollback note позволяет откатить изменение одним логическим шагом.</li>
+        <li>План не дублирует intake и investigation.</li>
+        <li>Нет реальных секретов, кода и выдуманных гарантий.</li>
+        <li>Если Claude Code недоступен, план собран вручную.</li>
+      </ul>
+    </section>
+
+    <footer>17 уровень · лекция 4. Approved plan — это границы, риски, проверки и точка остановки до первой правки. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level17.lecture04" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

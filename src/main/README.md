@@ -360,6 +360,9 @@ src/main/
       lecture3/
         summary.txt
         index.html
+      lecture4/
+        summary.txt
+        index.html
     practice/
       summary.txt
       index.html
@@ -428,7 +431,7 @@ HTML-аналог:
 - **Вебинар 10:** уровень 14 — лекции 1–5 (tool capability preflight; шесть сценариев tool integration; hooks event/matcher/handler; лестница раскатки и session hooks; debugging, side effects и recovery), 30 контрольных вопросов; практика — три хука на три группы; презентация синхронизирована. Аудит покрытия: [вебинар 10](webinar10/COVERAGE.md).
 - **Вебинар 11:** уровень 15 — лекции 1–5 (уровни параллельности; fitness check; agent teams; orchestration patterns; делегирование, brief и границы ответственности), 30 контрольных вопросов; практика — research-workflow; презентация синхронизирована. Аудит покрытия: [вебинар 11](webinar11/COVERAGE.md).
 - **Вебинар 12:** уровень 16 — лекции 1–5 (worktree workstreams; agent pipeline на артефактах; конфликты и merge; 3-layer review; метрики пользы AI-workflow), 30 контрольных вопросов; практика — контент-фабрика; презентация синхронизирована. Аудит покрытия: [вебинар 12](webinar12/COVERAGE.md).
-- **Вебинар 13:** уровень 17 — лекции 1–3 (issue-to-PR workflow; Issue Intake Note; plan-mode investigation; implementation plan; PR slices); практика — issue-to-PR; материалы будут добавляться, презентация добавлена.
+- **Вебинар 13:** уровень 17 — лекции 1–4 (issue-to-PR workflow; Issue Intake Note; plan-mode investigation; Implementation Plan с рисками и проверками; PR slices); практика — issue-to-PR; материалы будут добавляться, презентация добавлена.
 - **Публикация:** главная страница сайта — `src/main/index.html`; сайт публикуется через GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Добавление новой лекции
