@@ -21,6 +21,7 @@
 - **Вебинар 11** — уровень 15, лекции 1–5: уровни параллельности, fitness check, agent teams, orchestration patterns, делегирование и границы ответственности; практика research-workflow, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 13** — уровень 17, лекции 1–5: issue-to-PR workflow, intake, plan-mode investigation, Implementation Plan, PR slices и reviewable implementation path; практика issue-to-PR, 30 контрольных вопросов, презентация синхронизирована.
+- **Вебинар 14** — уровень 18, лекция 1: папка создана, конспект ожидает ссылки на лекцию; презентация добавлена.
 
 ## Навигация
 
@@ -37,6 +38,7 @@
 - [Вебинар 11](src/main/webinar11/README.md)
 - [Вебинар 12](src/main/webinar12/README.md)
 - [Вебинар 13](src/main/webinar13/README.md)
+- [Вебинар 14](src/main/webinar14/README.md)
 
 ## Практики
 
