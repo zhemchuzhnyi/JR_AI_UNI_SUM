@@ -7,9 +7,10 @@
 ### Уровень 18
 
 - [Лекция 1 — Controlled implementation loop: управляемый цикл реализации](level18/lecture1/index.html)
+- [Лекция 2 — Debugging и root cause analysis](level18/lecture2/index.html)
 
 ## Статус
 
 - Создана папка вебинара 14 и уровень 18.
 - Добавлена ссылка на презентацию вебинара 14.
-- Добавлена лекция 1 уровня 18: controlled implementation loop, один шаг плана, ограниченный запрос, targeted check, чтение diff, stop rules и реализация по цели.
+- Добавлены лекции 1–2 уровня 18: controlled implementation loop и debugging/root cause analysis.
