@@ -8,6 +8,7 @@
 
 - [Лекция 1 — Controlled implementation loop: управляемый цикл реализации](level18/lecture1/index.html)
 - [Лекция 2 — Debugging и root cause analysis](level18/lecture2/index.html)
+- [Лекция 3 — Bug fixing и regression evidence](level18/lecture3/index.html)
 
 Дополнительно:
 
@@ -17,5 +18,5 @@
 
 - Создана папка вебинара 14 и уровень 18.
 - Добавлена ссылка на презентацию вебинара 14.
-- Добавлены лекции 1–2 уровня 18: controlled implementation loop и debugging/root cause analysis.
+- Добавлены лекции 1–3 уровня 18: controlled implementation loop, debugging/root cause analysis и bug fixing с regression evidence.
 - Добавлена отдельная практика вебинара: три diff одного шага плана — принять, отклонить и повторить или остановиться.

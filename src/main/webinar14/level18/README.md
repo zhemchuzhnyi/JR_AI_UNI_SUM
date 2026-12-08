@@ -4,6 +4,7 @@
 
 - [Лекция 1 — Controlled implementation loop: управляемый цикл реализации](lecture1/index.html)
 - [Лекция 2 — Debugging и root cause analysis](lecture2/index.html)
+- [Лекция 3 — Bug fixing и regression evidence](lecture3/index.html)
 
 ## Дополнительно
 
