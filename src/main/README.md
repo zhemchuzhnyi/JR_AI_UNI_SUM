@@ -385,6 +385,9 @@ src/main/
       lecture3/
         summary.txt
         index.html
+      lecture4/
+        summary.txt
+        index.html
     practice/
       summary.txt
       index.html
@@ -454,7 +457,7 @@ HTML-аналог:
 - **Вебинар 11:** уровень 15 — лекции 1–5 (уровни параллельности; fitness check; agent teams; orchestration patterns; делегирование, brief и границы ответственности), 30 контрольных вопросов; практика — research-workflow; презентация синхронизирована. Аудит покрытия: [вебинар 11](webinar11/COVERAGE.md).
 - **Вебинар 12:** уровень 16 — лекции 1–5 (worktree workstreams; agent pipeline на артефактах; конфликты и merge; 3-layer review; метрики пользы AI-workflow), 30 контрольных вопросов; практика — контент-фабрика; презентация синхронизирована. Аудит покрытия: [вебинар 12](webinar12/COVERAGE.md).
 - **Вебинар 13:** уровень 17 — лекции 1–5 (issue-to-PR workflow; Issue Intake Note; plan-mode investigation; Implementation Plan; PR slices и reviewable implementation path), 30 контрольных вопросов; практика — issue-to-PR; презентация синхронизирована. Аудит покрытия: [вебинар 13](webinar13/COVERAGE.md).
-- **Вебинар 14:** уровень 18 — лекции 1–3 (controlled implementation loop; debugging и root cause analysis; bug fixing и regression evidence: падающий тест до фикса, минимальный fix, evidence bundle и три роли Claude); отдельная практика «три diff» — принять, отклонить и повторить или остановиться; презентация добавлена.
+- **Вебинар 14:** уровень 18 — лекции 1–4 (controlled implementation loop; debugging и root cause analysis; bug fixing и regression evidence; commit discipline и PR packaging: маленькие коммиты, сообщения, PR_DESCRIPTION.md и границы scope); отдельная практика «три diff» — принять, отклонить и повторить или остановиться; презентация добавлена.
 - **Публикация:** главная страница сайта — `src/main/index.html`; сайт публикуется через GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Добавление новой лекции
