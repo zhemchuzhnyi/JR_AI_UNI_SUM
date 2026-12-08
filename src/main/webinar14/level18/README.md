@@ -5,4 +5,8 @@
 - [Лекция 1 — Controlled implementation loop: управляемый цикл реализации](lecture1/index.html)
 - [Лекция 2 — Debugging и root cause analysis](lecture2/index.html)
 
+## Дополнительно
+
+- [Практика вебинара — три diff](../practice/index.html)
+
 Презентация вебинара 14: https://ru-claude-code-14-899d.javarush-university.workers.dev/#slide-1

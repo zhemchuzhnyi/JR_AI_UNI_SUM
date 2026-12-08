@@ -9,8 +9,13 @@
 - [Лекция 1 — Controlled implementation loop: управляемый цикл реализации](level18/lecture1/index.html)
 - [Лекция 2 — Debugging и root cause analysis](level18/lecture2/index.html)
 
+Дополнительно:
+
+- [Практика вебинара — три diff: принять, повторить или остановиться](practice/index.html)
+
 ## Статус
 
 - Создана папка вебинара 14 и уровень 18.
 - Добавлена ссылка на презентацию вебинара 14.
 - Добавлены лекции 1–2 уровня 18: controlled implementation loop и debugging/root cause analysis.
+- Добавлена отдельная практика вебинара: три diff одного шага плана — принять, отклонить и повторить или остановиться.
