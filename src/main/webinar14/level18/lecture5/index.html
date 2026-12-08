@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Diff-based verification и Layer 1 review: self-review, Claude-assisted review, fresh-context review, REVIEW_NOTES.md, человеческое решение и облачное ревью.">
+  <title>Claude Code — 18 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Лекция 4</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Diff-based verification</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">18 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      Смотрите на diff, а не на объяснение к нему. Layer 1 review — это self-review, фокусный Claude-assisted проход, fresh-context взгляд и человеческое решение, записанное в REVIEW_NOTES.md.
+    </div>
+
+    <section>
+      <h2>1. Смотрим не на объяснение, а на diff</h2>
+      <p>К этому моменту изменение уже собрано: root cause зафиксирован, regression evidence под рукой, diff разложен на commit'ы, а <code>PR_DESCRIPTION.md</code> объясняет суть. Но это ещё не значит, что PR можно молча отправлять дальше. Тесты зелёные, Claude бодро пишет «готово, всё работает» — и именно здесь тянет расслабиться. Инженерная дисциплина начинается там, где хочется закрыть ноутбук.</p>
+      <p>У diff есть очень полезное свойство: он не рассказывает историю, а показывает факт изменения. Diff — это кассовый чек вашей правки: потом не спорят, что именно вы «купили» у кода и почему в корзине оказались ещё три лишних файла.</p>
+      <p>Раньше мы читали маленький diff после каждого шага, чтобы удерживать implementation loop под контролем. Здесь масштаб другой: должны сходиться файлы, commit'ы, walkthrough и evidence — review всего изменения, а не проверка микрошага.</p>
+      <p>Полезно напомнить разницу между verification и review: первое отвечает на «чем мы доказали корректность», второе — «кто посмотрел и принял локальное решение».</p>
+      <table>
+        <thead><tr><th>Что сравниваем</th><th>На какой вопрос отвечает</th></tr></thead>
+        <tbody>
+          <tr><td>Verification</td><td>Что мы запускали, чем проверяли, какие тесты и команды дали evidence</td></tr>
+          <tr><td>Layer 1 review</td><td>Кто посмотрел на diff, что заметил и почему решил, что PR готов или не готов</td></tr>
+        </tbody>
+      </table>
+      <p>Сквозной пример из Commerce OS. Баг: пустая корзина приводила к 500 при checkout. Approved plan:</p>
+      <pre><code>## Утверждённый план
+1. Добавить guard для пустой корзины в `OrderController`.
+2. Добавить regression test в `OrderControllerTest`.
+3. Не менять другие endpoints и не трогать логику `/orders/preview`.</code></pre>
+      <p>Фрагмент реального diff:</p>
+      <pre><code>public OrderResponse checkout(@RequestBody CheckoutRequest request) {
++   if (request.items() == null || request.items().isEmpty()) {
++       throw new InvalidRequestException("Корзина пуста");
++   }
++   return checkoutService.checkout(request.items());
+}</code></pre>
+      <p>С этого момента ваша задача — не радоваться тому, что «guard же добавили», а задать спокойные инженерные вопросы. Совпадает ли это с approved plan? Не уехал ли diff куда-то ещё? Изменили ли поведение шире, чем собирались? Есть ли тест? Не сломали ли соседний путь? Вот точка входа в локальное review.</p>
+    </section>
+
+    <section>
+      <h2>2. Состав Layer 1 review</h2>
+      <p>Само слово review иногда звучит пугающе, как будто сейчас придёт сердитый сеньор, увидит лишнюю строчку и отправит переписывать карьеру. На деле Layer 1 review — локальная последовательность шагов, которая не даёт выпустить сырой PR и делает его чистым и объяснимым уже на вашей стороне.</p>
+      <pre><code>Approved plan + diff
+  → self-review
+  → Claude-assisted review
+  → fresh-context review
+  → review notes
+  → human decision</code></pre>
+      <p>Если в проекте уже одобрен какой-то review-плагин, его можно встроить между fresh-context review и итоговым решением. Но важно не путать инструмент с судьёй: плагин или Claude помогают заметить проблему, а не принимают решение за вас.</p>
+      <table>
+        <thead><tr><th>Шаг</th><th>Кто смотрит</th><th>Зачем нужен</th><th>Что получается на выходе</th></tr></thead>
+        <tbody>
+          <tr><td>Self-review</td><td>Вы как автор</td><td>Проверить, совпадает ли diff с планом и смыслом задачи</td><td>Первичная локальная оценка diff</td></tr>
+          <tr><td>Claude-assisted review</td><td>Claude в writer-сессии или отдельном запросе</td><td>Быстро подсветить scope creep, missing tests, edge cases</td><td>Список находок с уровнем важности</td></tr>
+          <tr><td>Fresh-context review</td><td>Другая сессия или reviewer-subagent</td><td>Снять замыленность автора и confirmation bias</td><td>Второй взгляд без авторской истории</td></tr>
+          <tr><td>Plugin-assisted review</td><td>Опционально, если plugin уже одобрен</td><td>Добавить ещё один автоматизированный прожектор</td><td>Дополнительные замечания</td></tr>
+          <tr><td>Облачное ревью</td><td>Опциональный ускоритель: многоагентный разбор сложного diff в облаке</td><td>Получить расширенный контекст и сразу несколько специализированных взглядов</td><td>Единый отчёт со сведёнными находками</td></tr>
+          <tr><td>Human decision</td><td>Вы или живой ревьюер</td><td>Принять решение: готово, исправляем, делим PR</td><td>Осознанный go / no-go</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Сначала вы сами читаете свой diff, потом подключаете Claude, потом даёте diff «свежей голове». Пропустить self-review — значит назначить Claude заместителем по ответственности.</div>
+    </section>
+
+    <section>
+      <h2>3. Self-review: сначала вы, потом уже Claude</h2>
+      <p>Self-review кажется скучным ровно до первого раза, когда вы находите в своём PR лишний файл, случайный rename или правку «заодно», которую вчера даже не заметили. Он снимает самые дешёвые ошибки — те, что потом обидно ловить на чужом review.</p>
+      <p>Если вы пока чувствуете себя неуверенно, не пытайтесь читать diff как Матрицу. Начните с простой схемы: сначала масштаб, потом затронутые файлы, потом поведенческий смысл, потом тесты.</p>
+      <pre><code>git diff --stat # быстро смотрим масштаб изменений
+git diff src/orders/OrderController.java # читаем смысл production-правки
+git diff src/orders/OrderControllerTest.java # отдельно проверяем regression test
+git status # нет ли случайно лишних файлов</code></pre>
+      <p>Теперь полезно сверять diff с approved plan почти как по чек-листу, но без бюрократического фанатизма.</p>
+      <table>
+        <thead><tr><th>Что сверяем</th><th>Какой вопрос задаём себе</th></tr></thead>
+        <tbody>
+          <tr><td>Список файлов</td><td>Все ли эти файлы действительно были в плане?</td></tr>
+          <tr><td>Поведение</td><td>Исправляю ли я именно тот сценарий, ради которого открыл задачу?</td></tr>
+          <tr><td>Тесты</td><td>Есть ли явный regression test или хотя бы обновлённая проверка?</td></tr>
+          <tr><td>Scope</td><td>Не затронул ли я соседние endpoint'ы, конфиги или рефакторинг «за компанию»?</td></tr>
+          <tr><td>Читаемость</td><td>Могу ли я объяснить этот diff за минуту без фразы «ну тут Claude сам решил»?</td></tr>
+        </tbody>
+      </table>
+      <p>Допустим, кроме guard в <code>OrderController</code> вы внезапно видите ещё и изменение в <code>OrderPreviewController</code>. Вот здесь self-review и должен вас остановить: Claude «хотел помочь» — сделать поведение единообразным, но approved plan прямо сказал <code>/orders/preview</code> не трогаем. Это не улучшение, а scope creep.</p>
+      <p>Полезно также смотреть не только на добавленные и удалённые строки, но и на изменившийся смысл. Например, тест:</p>
+      <pre><code>import org.junit.jupiter.api.Test;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@Test
+void rejectsEmptyCart() throws Exception {
+    mockMvc.perform(post("/api/orders")
+            .contentType("application/json")
+            .content("{\"items\":[]}"))
+        .andExpect(status().isBadRequest());
+}</code></pre>
+      <p>Сам по себе он выглядит хорошо. Но self-review подталкивает к ещё одному вопросу: тест закрывает старую болевую точку из root cause — или мы просто повесили зелёную лампочку на похожий сценарий? Если баг проявлялся на HTTP-уровне, а тест уходит только во внутренний exception, часть проблемы всё ещё рядом.</p>
+      <div class="callout">Если бы этот PR открыл не я, а коллега, смог бы я по diff быстро понять, что произошло и зачем? Ответ «примерно, но пришлось бы вспоминать контекст чата» означает — PR ещё сыроват.</div>
+    </section>
+
+    <section>
+      <h2>4. Claude-assisted review: правильный фокус</h2>
+      <p>После self-review очень удобно подключить Claude как второго читателя diff. Но здесь есть тонкая ловушка: спросите просто «проверь PR» — и модель начнёт помогать слишком широко. А «слишком широко» в review почти всегда значит «слишком расплывчато». Давайте Claude не свободу, а фокус:</p>
+      <pre><code>Проверь текущий diff против approved plan.
+Смотри только на:
+- расползание scope,
+- отсутствующие тесты,
+- крайние случаи,
+- обратную совместимость,
+- чувствительные изменения в валидации,
+- неясные места в коде.
+Сгруппируй находки по важности: blocker / major / minor.
+Укажи file:line, если это возможно.
+Файлы не редактируй.</code></pre>
+      <p>Здесь важны сразу три вещи: связь с approved plan, список зон внимания, запрет на редактирование. Вам сейчас нужен reviewer, а не «ревьюер, который на всякий случай уже всё сам поправил». Claude в этом режиме быстро сканирует diff и приносит список гипотез, которые вы дальше либо подтверждаете, либо отклоняете.</p>
+      <table>
+        <thead><tr><th>Уровень</th><th>Что означает</th><th>Как обычно реагируем</th></tr></thead>
+        <tbody>
+          <tr><td>Blocker</td><td>PR нельзя считать готовым</td><td>Исправляем до любого движения дальше</td></tr>
+          <tr><td>Major</td><td>Существенный риск или заметный пропуск</td><td>Обычно правим в этом же PR</td></tr>
+          <tr><td>Minor</td><td>Улучшение читаемости, имени, формулировки</td><td>Исправляем по ситуации</td></tr>
+        </tbody>
+      </table>
+      <p>Представим, что Claude вернул major («<code>/orders/preview</code> по-прежнему позволяет пустую корзину») и minor («имя теста <code>rejectsEmptyCart</code> можно точнее»). Но это ещё не приговор: вы читаете, соотносите со scope и решаете.</p>
+      <p>Очень полезная привычка — фиксировать не только принятые, но и отклонённые замечания. Потому что Claude иногда звучит так уверенно, будто уже сам себе одобрил PR и пошёл за кофе. А часть замечаний может не иметь отношения к текущему scope.</p>
+      <pre><code>## Claude-assisted ревью
+- Major: endpoint `/orders/preview` не покрыт новой валидацией — принято, открываем follow-up issue
+- Minor: тест `rejectsEmptyCart` можно переименовать в `returnsBadRequestForEmptyCart` — принято
+- Minor: добавить логирование в controller — отклонено, вне scope текущего PR</code></pre>
+      <p>Так review перестаёт быть размытым разговором «что-то где-то не понравилось» и становится набором решений. А решения любят быть записанными.</p>
+    </section>
+
+    <section>
+      <h2>5. Fresh-context review: свежий взгляд</h2>
+      <p>После пары часов работы над одной задачей происходит очень человеческая вещь: вы видите в diff не то, что написано, а то, что хотели написать. Именно поэтому fresh-context review так полезен — это не недоверие к себе, а нормальная инженерная прививка от замыленного взгляда.</p>
+      <p>Самый простой вариант — открыть новую Claude-сессию и дать ей только нужные артефакты: approved plan, <code>PR_DESCRIPTION.md</code>, diff и test plan. Ещё удобнее reviewer-subagent из Workflow Kit — заново мы его не настраиваем, просто используем как свежую пару глаз.</p>
+      <pre><code>Ты — reviewer свежим контекстом.
+У тебя нет истории writer-сессии.
+Проверь текущий diff против approved plan и PR walkthrough.
+Сфокусируйся на:
+- несоответствии plan ↔ diff,
+- пропущенных крайних случаях,
+- неочевидных изменениях поведения,
+- тестовых пробелах.
+Верни findings с важностью и коротким обоснованием.
+Файлы не редактируй.</code></pre>
+      <p>Почему fresh-context review работает лучше, чем «тот же Claude, но ещё раз»? Потому что writer-сессия уже накопила историю решений, гипотез, отвергнутых путей и эмоциональное ощущение «ну я же знаю, что тут происходит». Новая сессия этого багажа не имеет — она смотрит на PR так же, как потом посмотрит живой ревьюер.</p>
+      <p>В нашем примере с Commerce OS свежий reviewer замечает то, что writer уже перестал видеть: walkthrough обещает HTTP 400 для <code>POST /api/orders</code>, а в проверках рядом указан только targeted test. Ручную HTTP-проверку правда прогоняли — или её надо добавить в evidence либо убрать из walkthrough? Это и есть золото fresh-context review.</p>
+      <p>Если diff заметно многослойный — задевает безопасность, тесты и производительность одновременно, — можно сделать ещё один шаг и запустить несколько специализированных reviewer-агентов параллельно: один на security-угол, другой на тесты, третий на архитектуру. Но это уже опция, а не обязанность: для большей части PR хватит одного свежего reviewer'а.</p>
+      <div class="callout">Свежий reviewer приносит новый сигнал, но не становится «третейским судьёй, который всегда прав». Решение по сигналу по-прежнему за человеком.</div>
+    </section>
+
+    <section>
+      <h2>6. REVIEW_NOTES.md и человеческое решение</h2>
+      <p>Когда self-review, Claude-assisted review и fresh-context review закончены, важно не оставить результат распылённым по чату, памяти и вкладкам терминала. В этот момент появляется второй главный артефакт лекции — <code>REVIEW_NOTES.md</code>. Если <code>PR_DESCRIPTION.md</code> рассказывает ревьюеру что и зачем вы поменяли, то <code>REVIEW_NOTES.md</code> фиксирует, как именно вы локально проверяли PR и к чему пришли.</p>
+      <pre><code># REVIEW_NOTES.md
+## Self-review
+- diff совпадает с шагами approved plan
+- изменены только `OrderController` и `OrderControllerTest`
+- unrelated files отсутствуют
+
+## Claude-assisted ревью
+- Minor: переименовать тест для большей ясности — принято
+- Major: проверить согласованность с `/orders/preview` — follow-up issue создан
+
+## Ревью на свежем контексте
+- подтверждено: scope не расползся
+- найдено: manual check в PR walkthrough стоит уточнить — принято
+
+## Финальное решение
+PR готов к отправке на внешний review.
+Открытые follow-up задачи не блокируют текущий bugfix.</code></pre>
+      <p>Обратите внимание на последнюю секцию. Она называется не «одобрено Claude», не «всё отлично» и не «ну вроде можно». Она называется <strong>Final decision</strong>. Потому что именно здесь заканчивается локальная автоматизация и начинается человеческая ответственность.</p>
+      <p>По сути, разумных решений обычно четыре:</p>
+      <ul>
+        <li>PR готов;</li>
+        <li>требует ещё одного небольшого исправления;</li>
+        <li>его лучше разбить на два — diff вырос или затесалась лишняя идея;</li>
+        <li>review возвращает вас в debugging: root cause описан слабо.</li>
+      </ul>
+      <p>Все четыре нормальны. Ненормален только пятый: «ничего не понял, но ладно, отправлю так».</p>
+      <p>Человеческое решение и есть точка, в которой локальный Layer 1 review заканчивается. У вас чистый diff, понятный <code>PR_DESCRIPTION.md</code>, зафиксированный <code>REVIEW_NOTES.md</code>, список принятых и отклонённых замечаний. Три взгляда — свой, Claude и свежий контекст — уже отсеяли лишние файлы, scope creep и дыры в тестах, но последнее слово осталось не за ними.</p>
+      <div class="callout">Строку Final decision пишете вы. Именно эта подпись, а не зелёные галочки инструментов, превращает «то, что Claude где-то нагенерировал» в изменение, за которое отвечает человек.</div>
+    </section>
+
+    <section>
+      <h2>7. Облачное ревью как ускоритель</h2>
+      <p>Облачное ревью — это естественное продолжение ревью со свежим взглядом для случаев, когда локального reviewer-subagent уже не хватает. Запускается одной командой (условно <code>/ultrareview</code> или похожая облачная команда; точное имя и доступность могут меняться от версии к версии). Ментальная модель та же: это то же самое ревью со свежим взглядом, что и в шаге fresh-context, только вынесенное в облачное окружение.</p>
+      <p>Чем это отличается от многоагентного ревью, которое вы и так можете поднять локально из Workflow Kit? Расширенным контекстом. На один и тот же diff параллельно смотрят несколько специализированных агентов — по безопасности, производительности, тестам и архитектуре, — и всё сводится в размеченный diff с находками, ссылками на файлы и уровнем серьёзности. Отчёт ложится в тот же <code>REVIEW_NOTES.md</code>, что и обычные находки.</p>
+      <h3>Когда облачное ревью уместно</h3>
+      <ul>
+        <li>Diff большой или трогает несколько слоёв сразу — аутентификация, база, API в одном PR.</li>
+        <li>PR в чувствительной зоне — платежи, секреты, данные клиентов: нужен отдельный взгляд на безопасность и риск.</li>
+        <li>Ревью нужно запустить параллельно с другой работой — облачный агент идёт в фоне.</li>
+        <li>Diff несёт регрессионный риск, который трудно поймать одним ревьюером, — многофайловый рефакторинг или совместимость при миграции.</li>
+        <li>PR относится к новому или сложному модулю, где у локального ревьюера нет полного контекста архитектуры.</li>
+      </ul>
+      <p>Каждый запуск ultrareview оплачивается отдельно и стоит от $5 до $25 в зависимости от размера. Знать, что этот инструмент существует, важно; запускать его на каждый PR — нет.</p>
+      <h3>Когда облачное ревью не уместно</h3>
+      <ul>
+        <li>Маленький PR с очевидным diff — расходы и задержка больше выигрыша.</li>
+        <li>Репозиторий или данные нельзя выгружать в облако — чувствительные данные или регулируемая среда: вопрос политики, а не качества ревью.</li>
+        <li>Вы не сможете осмысленно прочитать находки задним числом — облачное ревью не отменяет обязанности читать diff и принимать решения.</li>
+        <li>Срочный hotfix — на разбор отчёта нет времени.</li>
+      </ul>
+      <p>Отдельная история — разрешения для облачного ревью, к которой мы ещё вернёмся в курсе. У облачного ревьюера своя модель разрешений: отдельный биллинг, отдельный журнал аудита, отдельный набор разрешённых файлов и путей. Командная политика должна явно описывать, какие PR допустимо туда отправлять; чаще всего это доступ только на чтение к diff и связанным файлам, без записи.</p>
+      <div class="callout">AI-ревью любого уровня — от self-review до облачного — помогает найти проблемы, но не заменяет чтение diff и ответственность разработчика.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Смотрите на diff, а не на объяснение к нему.</li>
+        <li>Verification отвечает, чем доказана корректность; review — кто посмотрел и что решил.</li>
+        <li>Layer 1 review: self-review → Claude-assisted → fresh-context → review notes → human decision.</li>
+        <li>Self-review идёт первым; иначе Claude становится заместителем по ответственности.</li>
+        <li>Сверяйте diff с approved plan: файлы, поведение, тесты, scope, читаемость.</li>
+        <li>Лишний файл или правка «заодно» — это scope creep, даже если выглядит полезно.</li>
+        <li>Claude-assisted review получает фокус, уровни blocker/major/minor и запрет на правки.</li>
+        <li>Принятые и отклонённые замечания фиксируются одинаково.</li>
+        <li>Fresh-context review даёт взгляд без истории writer-сессии и confirmation bias.</li>
+        <li>Свежий reviewer приносит сигнал, но не выносит окончательный вердикт.</li>
+        <li><code>REVIEW_NOTES.md</code> фиксирует все проходы и финальное решение.</li>
+        <li>Нормальных решений четыре: готово, исправить, разделить, вернуться в debugging.</li>
+        <li>Ненормальное решение одно: «ничего не понял, отправлю так».</li>
+        <li>Финальную строку решения пишет человек.</li>
+        <li>Облачное ревью — ускоритель для сложных и чувствительных diff, а не обязательный шаг.</li>
+        <li>AI-ревью помогает найти проблемы, но не заменяет чтение diff и ответственность разработчика.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> провести Layer 1 review учебного PR-пакета: self-review, фокусный Claude-assisted проход, fresh-context проверку и человеческое решение в <code>REVIEW_NOTES.md</code>.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте отдельную учебную папку. Если у вас есть пакет из практики лекции 4, используйте его. Иначе соберите учебный пакет из вымышленных артефактов:
+          <ul>
+            <li>approved plan: guard пустой корзины в <code>OrderController</code>, regression test в <code>OrderControllerTest</code>, <code>/orders/preview</code> не трогать;</li>
+            <li>diff stat: изменены <code>OrderController.java</code>, <code>OrderControllerTest.java</code> и <code>OrderPreviewController.java</code>;</li>
+            <li>checks: targeted test прошёл; ручной HTTP-check не запускался;</li>
+            <li><code>PR_DESCRIPTION.md</code> обещает ручной <code>POST /api/orders</code> → <code>400</code>.</li>
+          </ul>
+        </li>
+        <li>Проведите self-review: посмотрите <code>git diff --stat</code>, файлы и смысл изменений. Сверьте diff с планом и выпишите находки: что совпало, что вышло за scope, чего не хватает в evidence.</li>
+        <li>Проведите Claude-assisted review по фокусному запросу: только scope, тесты, крайние случаи, обратная совместимость, валидация; findings с уровнями blocker / major / minor; файлы не редактировать. Если Claude Code недоступен, сделайте второй ручной проход по тем же зонам.</li>
+        <li>Проведите fresh-context review: новая сессия, другой человек или role-play. Дайте только approved plan, <code>PR_DESCRIPTION.md</code>, diff и checks — без истории writer-сессии. Запишите, что заметил свежий взгляд.</li>
+        <li>Заполните <code>REVIEW_NOTES.md</code> секциями Self-review, Claude-assisted, Fresh-context и Final decision. Зафиксируйте принятые и отклонённые замечания и выберите одно решение: готово, исправить, разделить PR или вернуться в debugging.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните все три прохода вручную по тем же артефактам; fresh-context можно сымитировать, отложив пакет и вернувшись к нему позже без истории чата.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Self-review выполнен до обращения к Claude.</li>
+        <li>Diff сверен с approved plan по файлам, поведению, тестам и scope.</li>
+        <li>Найдено изменение вне scope или явно подтверждено его отсутствие.</li>
+        <li>Claude-assisted запрос содержит фокус и запрет на редактирование.</li>
+        <li>Для каждой находки указан уровень важности.</li>
+        <li>Fresh-context проход не использует историю writer-сессии.</li>
+        <li>В <code>REVIEW_NOTES.md</code> есть все четыре секции.</li>
+        <li>Принятые и отклонённые замечания записаны.</li>
+        <li>Final decision — одно из четырёх осознанных решений, а не «вроде нормально».</li>
+        <li>Нет реальных секретов, production-данных и изменений в рабочем проекте.</li>
+        <li>Если Claude Code недоступен, все три прохода выполнены вручную по тем же артефактам.</li>
+      </ul>
+    </section>
+
+    <footer>18 уровень · лекция 5. Diff — источник истины; решение и подпись — за человеком. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level18.lecture05?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
