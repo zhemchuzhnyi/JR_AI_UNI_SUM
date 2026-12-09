@@ -11,5 +11,6 @@
 ## Дополнительно
 
 - [Практика вебинара — три diff](../practice/index.html)
+- [Контрольные вопросы уровня 18](CONTROL_QUESTIONS.html)
 
 Презентация вебинара 14: https://ru-claude-code-14-899d.javarush-university.workers.dev/#slide-1

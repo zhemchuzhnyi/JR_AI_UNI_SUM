@@ -377,6 +377,8 @@ src/main/
     COVERAGE.md
     level18/
       README.md
+      CONTROL_QUESTIONS.md
+      CONTROL_QUESTIONS.html
       lecture1/
         summary.txt
         index.html
@@ -461,7 +463,7 @@ HTML-аналог:
 - **Вебинар 11:** уровень 15 — лекции 1–5 (уровни параллельности; fitness check; agent teams; orchestration patterns; делегирование, brief и границы ответственности), 30 контрольных вопросов; практика — research-workflow; презентация синхронизирована. Аудит покрытия: [вебинар 11](webinar11/COVERAGE.md).
 - **Вебинар 12:** уровень 16 — лекции 1–5 (worktree workstreams; agent pipeline на артефактах; конфликты и merge; 3-layer review; метрики пользы AI-workflow), 30 контрольных вопросов; практика — контент-фабрика; презентация синхронизирована. Аудит покрытия: [вебинар 12](webinar12/COVERAGE.md).
 - **Вебинар 13:** уровень 17 — лекции 1–5 (issue-to-PR workflow; Issue Intake Note; plan-mode investigation; Implementation Plan; PR slices и reviewable implementation path), 30 контрольных вопросов; практика — issue-to-PR; презентация синхронизирована. Аудит покрытия: [вебинар 13](webinar13/COVERAGE.md).
-- **Вебинар 14:** уровень 18 — лекции 1–5 (controlled implementation loop; debugging и root cause analysis; bug fixing и regression evidence; commit discipline и PR packaging; diff-based verification и L1 review: self-review, Claude-assisted, fresh-context, REVIEW_NOTES.md и human decision); отдельная практика «три diff» — принять, отклонить и повторить или остановиться; презентация синхронизирована, аудит покрытия: [вебинар 14](webinar14/COVERAGE.md).
+- **Вебинар 14:** уровень 18 — лекции 1–5 (controlled implementation loop; debugging и root cause analysis; bug fixing и regression evidence; commit discipline и PR packaging; diff-based verification и L1 review: self-review, Claude-assisted, fresh-context, REVIEW_NOTES.md и human decision); отдельная практика «три diff» — принять, отклонить и повторить или остановиться; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 14](webinar14/COVERAGE.md).
 - **Публикация:** главная страница сайта — `src/main/index.html`; сайт публикуется через GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Добавление новой лекции

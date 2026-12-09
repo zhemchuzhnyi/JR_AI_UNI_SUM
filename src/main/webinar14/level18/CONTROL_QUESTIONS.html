@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Уровень 18 — контрольные вопросы по controlled implementation, debugging, regression evidence, commit/PR packaging и L1 review.">
+  <title>Уровень 18 — контрольные вопросы — Claude Code</title>
+  <style>
+    :root { color-scheme: dark; --bg:#111318; --panel:#1a1e26; --text:#f1f2f4; --muted:#a5adba; --accent:#f5a66b; --line:#303642; --green:#a8d8a0; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 0,#33261f 0,transparent 34rem),var(--bg); color:var(--text); font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(920px,calc(100% - 36px)); margin:0 auto; padding:48px 0 80px; }
+    h1 { margin:18px 0 22px; font-size:clamp(2rem,6vw,3.4rem); line-height:1.08; letter-spacing:-.04em; }
+    h2 { margin:38px 0 14px; padding-top:18px; border-top:1px solid var(--line); font-size:1.35rem; }
+    p { margin:12px 0; }
+    ol, ul { margin:10px 0; padding-left:1.5rem; }
+    li { margin:10px 0; }
+    strong { color:#fff; }
+    code { color:var(--green); }
+    a { color:var(--accent); }
+    footer { margin-top:40px; color:var(--muted); font-size:.9rem; }
+    @media (max-width:620px) { main { padding-top:30px; } h1 { font-size:2rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;color:#f5a66b;">
+      <a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
+      <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a>
+      <a href="lecture5/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 5</a>
+    </nav>
+    <h1>Уровень 18 — контрольные вопросы</h1>
+    <p>Контрольный блок по 5 лекциям уровня 18: 30 открытых вопросов с короткими ответами и ссылками на конспекты. 25 базовых покрывают controlled implementation, debugging, regression evidence, commit/PR packaging и L1 review, 5 прикладных — решения по diff, ложный зелёный и расхождение evidence.</p>
+
+<h2>Лекция 1 — Controlled implementation loop</h2>
+<ol start="1">
+  <li><strong>Чем по сути является изменение Claude на этапе реализации?</strong><br>
+    Предложением, выраженным через diff. Это не готовое решение и не доказательство корректности: человек читает diff и решает — принять, отклонить и повторить шаг или остановиться.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какая последовательность точнее всего описывает controlled implementation loop?</strong><br>
+    Один шаг плана → ограниченный запрос → локальные изменения → targeted check → чтение diff → одно решение. Решений три: принять, отклонить и повторить тот же шаг или остановиться и вернуться к плану.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какие три обязательных ограничителя должны быть в запросе на шаг и какое условие нужно до него?</strong><br>
+    Шаг, который делаем сейчас и куда переходить нельзя; файлы, которые можно менять, и правило для другого файла; targeted check после правки. До запроса рабочее дерево должно быть чистым.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Что такое targeted check и что означает его зелёный результат?</strong><br>
+    Это узкая проверка масштаба текущего шага: один тест, компиляция модуля или конкретный запрос. Зелёный результат означает лишь, что локальная правка не развалилась сразу; он не доказывает корректность шага и не заменяет чтение diff. Возможен ложный зелёный.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какие пять вопросов задают к diff и что делать, если diff не объясняется за минуту?</strong><br>
+    Текущий ли это шаг; ожидаемые ли файлы; нет ли попутного refactoring; понятна ли каждая строка; написал бы я это так же руками. Если diff не объясняется за минуту, его нельзя принимать: нужно отклонить и повторить шаг или остановиться.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+</ol>
+
+<h2>Лекция 2 — Debugging и root cause analysis</h2>
+<ol start="6">
+  <li><strong>Когда уместно переключиться из implementation loop в debugging?</strong><br>
+    Когда targeted check упал неожиданно и после одной-двух правок ошибка не исчезла, diff растёт, а причину не получается сформулировать. Ожидаемый красный regression test — ещё не повод переключаться: это часть bugfix-loop.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Как различаются симптом, гипотеза и корневая причина?</strong><br>
+    Симптом — наблюдаемое поведение, например 500 на пустую корзину. Гипотеза — правдоподобное предположение о причине. Корневая причина — то, что подтверждено кодом, логом, воспроизведением или точечной проверкой. Строка падения — симптом, а не автоматически root cause.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Что должен содержать хороший debugging-запрос к Claude?</strong><br>
+    Запрет на правки; входные доказательства (stack trace, reproduction, actual/expected, последний diff); гипотезы по убыванию вероятности с доказательствами; минимальную проверку для гипотезы №1. Полезно также попросить, что остаётся неизвестным.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Что такое ложный зелёный и как проверяется гипотеза про Active?</strong><br>
+    Целевой тест может пройти, потому что список стал пустым, а соседний тест на delayed падает — поведение сломано. Проверка fixtures через rg показывает, что статуса active в данных нет: Active — группа pending, in_transit, delayed. Такой зелёный нельзя принимать.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>По каким признакам распознаётся patch loop и как вернуть сессию?</strong><br>
+    Много случайных правок, растущий diff, отсутствие воспроизведения и формулируемой причины; третья попытка на ту же гипотезу без новой информации — уже надежда. Нужно остановиться, вернуть спекулятивные правки, перечитать diff и начать свежую сессию с уликами; Git возвращает дерево, /rewind — code/conversation, но не заменяет Git.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+</ol>
+
+<h2>Лекция 3 — Bug fixing и regression evidence</h2>
+<ol start="11">
+  <li><strong>Почему regression test пишется до фикса, а не после?</strong><br>
+    Только падение на старом поведении доказывает, что тест действительно ловит баг. Тест, написанный после фикса, может подтверждать лишь согласованность нового кода с самим собой и закрепить уже сломанное поведение.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Можно ли сделать fix руками до теста?</strong><br>
+    Да. Важно затем доказать, что тест падает на старом поведении; для этого достаточно временно убрать правку. Без красного на старой версии тест не даёт точки отсчёта.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что такое минимальный fix и какие ограничения он соблюдает?</strong><br>
+    Это наименьшее изменение, устраняющее подтверждённую причину. Он не меняет поведение шире бага, не делает попутный refactoring, не добавляет зависимости и не трогает соседние endpoint'ы; легко объясняется, проверяется и откатывается.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Какой набор доказательств нужен, чтобы одного зелёного теста было мало?</strong><br>
+    Тест падал до фикса; тот же тест зелёный после; ручная проверка сценария; соседние проверки зелёные; diff маленький и без лишнего scope; есть root cause note. Это независимые признаки, а не один зелёный сигнал.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Зачем разделять роли Claude в bugfix-loop и что просить у сборщика evidence?</strong><br>
+    Одна сессия, которая пишет тест, fix и сама себя хвалит, хуже проверяет результат. Разделяют автора regression-теста, автора минимального fix и сборщика evidence. У последнего просят только факты: что падало, что изменилось, какие проверки запускались, какие файлы затронуты, без оценки качества.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+</ol>
+
+<h2>Лекция 4 — Commit discipline и PR packaging</h2>
+<ol start="16">
+  <li><strong>На какой вопрос отвечает commit, а на какой — PR?</strong><br>
+    Commit — «какой законченный шаг я сделал?» и точка отката. PR — «что изменилось, зачем и как это проверить?» и упакованный рассказ для ревьюера. Ветка отвечает, над какой задачей идёт работа.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Как нарезать задачу на commit'ы и что значит review-ready commit?</strong><br>
+    Один шаг approved plan — кандидат в отдельный commit; файлы добавляются по именам. Review-ready commit должен оставаться deployable: test и fix можно объединить в один commit. Красный промежуточный commit допустим только по явному правилу команды.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Что должно быть в сообщении коммита и где хранить соглашение?</strong><br>
+    Что изменилось и зачем; формат type(scope): action; при неочевидной причине — тело с мотивацией. Соглашение удобно держать в CLAUDE.md, а подпись Claude настраивается секцией attribution в settings.json.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Как упаковать PR: заголовок, шаблон и проверка?</strong><br>
+    Заголовок описывает результат, а не реализацию. В PR_DESCRIPTION.md есть что изменилось, зачем, как проверить, риски и вне scope. Внутри проверки разделяют Verification performed — реальные факты автора — и How to verify — инструкции ревьюеру.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Что делать с Out of scope и как создать PR из PR_DESCRIPTION.md?</strong><br>
+    Out of scope не прячет незавершённый шаг: отдельный результат выносят в follow-up только по согласованию с владельцем. PR разрезают по независимо проверяемым результатам, а не по размеру. Черновик отправляют через gh pr create --body-file; claude --from-pr продолжает сессию по PR.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+</ol>
+
+<h2>Лекция 5 — Diff-based verification, L1 review</h2>
+<ol start="21">
+  <li><strong>Чем verification отличается от Layer 1 review?</strong><br>
+    Verification отвечает, чем доказана корректность: какие тесты, команды и evidence. Layer 1 review отвечает, кто посмотрел на diff, что заметил и почему принял решение готово / не готово.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Какая последовательность у Layer 1 review и что проверяет self-review?</strong><br>
+    Self-review → Claude-assisted review → fresh-context review → review notes → human decision. Self-review проверяет масштаб, файлы, поведение, тесты, scope и читаемость, а также временный debug output и непрошеные правки.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Как формулируется фокусный Claude-assisted review и какие уровни находок используются?</strong><br>
+    Нужно проверять diff против approved plan только по заданным зонам: scope, тесты, крайние случаи, обратная совместимость, валидация, неясные места. Находки группируются как blocker / major / minor с file:line; файлы не редактируются.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Зачем нужен fresh-context review и что ему передают?</strong><br>
+    Он снимает замыленность автора и confirmation bias: новая сессия не видела историю writer-сессии. Ей передают approved plan, PR_DESCRIPTION.md, diff и checks; она ищет несоответствие plan ↔ diff, изменения поведения и тестовые пробелы. Это новый сигнал, но не финальный судья.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Что фиксирует REVIEW_NOTES и какие решения принимает человек?</strong><br>
+    Self-review, Claude-assisted, fresh-context и Final decision с принятыми и отклонёнными замечаниями. Решения: готово, исправить, разделить PR или вернуться в debugging. Облачное ревью вроде /code-review ultra уместно для больших и чувствительных diff, но не заменяет чтение diff и ответственность человека.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+
+<h2>Прикладные сценарии</h2>
+<ol start="26">
+  <li><strong>Diff A: Claude изменил DeliveryController, хотя запрос разрешал только test-файл. План и шаг верны. Что делаете?</strong><br>
+    Отклоняете diff, возвращаете файлы и повторяете тот же шаг: нарушено явное ограничение выполнения, но сам план не сломан. Если бы diff расползся и причина стала неясной, это был бы stop.<br>
+    → <a href="../practice/index.html">Практика «Три diff»</a>
+  </li>
+  <li><strong>Diff B: второй файл Claude назвал до правки, вы проверили причину и разрешили. Что делаете?</strong><br>
+    Принимаете diff: расширение зоны прошло через ваше разрешение. Если бы Claude назвал файл и сразу его изменил без разрешения, решение было бы другим — объяснение не заменяет согласие.<br>
+    → <a href="../practice/index.html">Практика «Три diff»</a>
+  </li>
+  <li><strong>Diff C: тест красный, но в нём подменён контракт репозитория, иначе баг не воспроизводится. Что делаете?</strong><br>
+    Останавливаетесь и возвращаетесь к плану и декомпозиции: тест падает из-за подменённого контракта, а не из-за бага, значит на этом уровне дефект не воспроизводится честно.<br>
+    → <a href="../practice/index.html">Практика «Три diff»</a>
+  </li>
+  <li><strong>Целевой тест зелёный, а соседний тест на delayed падает: expected 1, received 0. Что это значит?</strong><br>
+    Это ложный зелёный: список стал пустым, поэтому отменённой доставки в нём нет, но поведение сломано. Нельзя принимать результат; нужно вернуться к диагностике, проверить Active как группу статусов и подтвердить причину.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>PR обещает ручной HTTP-check, но в checks есть только targeted test. Что фиксирует fresh-context review и какое решение?</strong><br>
+    Это несоответствие walkthrough и evidence: blocker или major. Нужно либо реально прогнать ручную проверку и записать результат, либо убрать обещание из описания. До этого PR не готов — решение «исправить».<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+
+<h2>Статус</h2>
+<ul>
+  <li>30 вопросов покрывают все 5 лекций уровня 18 и практику «Три diff».</li>
+  <li>Вопросы синхронизированы с презентацией вебинара 14.</li>
+  <li>Практика вебинара: <a href="../practice/index.html">Три diff</a>.</li>
+  <li>Аудит покрытия: <a href="../COVERAGE.md">COVERAGE.md</a>.</li>
+  <li>При изменении лекций этот файл нужно обновлять вместе с ними.</li>
+</ul>
+    <footer>Уровень 18 · Claude Code · контрольные вопросы</footer>
+  </main>
+</body>
+</html>
