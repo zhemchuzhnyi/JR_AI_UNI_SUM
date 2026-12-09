@@ -15,6 +15,7 @@
 Дополнительно:
 
 - [Практика вебинара — три diff: принять, повторить или остановиться](practice/index.html)
+- [Аудит покрытия презентации](COVERAGE.md)
 
 ## Статус
 
@@ -22,3 +23,4 @@
 - Добавлена ссылка на презентацию вебинара 14.
 - Добавлены лекции 1–5 уровня 18: controlled implementation loop, debugging/root cause analysis, bug fixing с regression evidence, commit/PR packaging и diff-based verification с L1 review.
 - Добавлена отдельная практика вебинара: три diff одного шага плана — принять, отклонить и повторить или остановиться.
+- Добавлен `COVERAGE.md`; презентация вебинара 14 синхронизирована с лекциями и практикой.
