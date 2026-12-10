@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Test strategy и risk-based testing: L2 test design, business и change risk, coverage как датчик, короткая TEST_STRATEGY.md и роль Claude.">
+  <title>Claude Code — 19 уровень, лекция 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Test strategy</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">19 уровень · лекция 1</div>
+    </header>
+
+    <div class="lead">
+      «Напиши тесты» — слишком широкая постановка. Сначала test strategy: где риск, что тестировать первым, на каком уровне и что честно оставить непокрытым. Coverage — датчик, а не цель.
+    </div>
+
+    <section>
+      <h2>1. «Напиши тесты» — ленивая постановка, ленивый результат</h2>
+      <p>Когда вы впервые начинаете активно использовать Claude для тестов, рука очень быстро тянется именно к команде «напиши тесты под этот PR» — почти автоматически. Удобно — и почти всегда ведёт не туда: для модели это слишком широкая задача. А ленивые постановки обычно дают ленивые результаты.</p>
+      <p>Если вы просто просите «написать тесты», Claude выберет то, что проще сгенерировать: ближайшую функцию, пару проверок на happy path, красивые имена. В diff смотрится прилично. Но доказали ли эти тесты хоть что-то важное — или вы получили зелёную галочку и моральный комфорт, будто купили спортивную форму и почти сходили в зал?</p>
+      <p>Вот почему в профессиональной разработке сначала формулируют <strong>test strategy</strong>, потом пишут test code. Стратегия отвечает не на «как быстро создать тестовый файл», а на «какое поведение опаснее всего оставить без проверки?».</p>
+      <p>В Commerce OS это особенно показательно на возвратах денег: PR меняет логику <code>POST /orders/{id}/refund</code>. Два unit-теста на калькулятор суммы — не успокоительно: сценарий всё ещё ломается на уровне API, при повторной отправке, из-за неверного окна возврата, на записи в БД. Стратегия говорит: сначала закрыть самые дорогие риски.</p>
+      <pre><code>TASK_SPEC.md: критерии приёмки
+  → где риск?
+  → test strategy: отдельный файл или секция
+  → только потом test code
+  → diff, checks, PR</code></pre>
+      <div class="callout">Хорошее «достаточно» — это не «много тестов» и не «coverage выросла». Это достаточно доказательств, что критичное поведение не сломано, а непокрытые риски честно названы.</div>
+    </section>
+
+    <section>
+      <h2>2. L2 в verification-модели и Layer 2 review</h2>
+      <p>На этом месте у многих начинает слегка рябить в глазах от похожих обозначений. Это нормально: когда рядом появляются и verification, и review, мозг иногда ощущает себя как IDE без подсветки синтаксиса. Поэтому лучше сразу спокойно развести термины по разным полкам.</p>
+      <p>Сегодняшняя лекция — <strong>L2 verification</strong>, детальный уровень test design внутри уже знакомого плана проверки. L1 отвечает на «чем и как в целом проверим результат». L2 не надстраивает бюрократию, а уточняет: какие тесты дадут лучший сигнал за разумную стоимость. Это не review-гейты, пропускающие PR дальше или нет, — там другая модель, слои называются Layer 1, Layer 2, Layer 3.</p>
+      <table>
+        <thead><tr><th>Обозначение</th><th>Что означает</th><th>На какой вопрос отвечает</th></tr></thead>
+        <tbody>
+          <tr><td>L1</td><td>план проверки для задачи</td><td>чем и как в целом проверим результат</td></tr>
+          <tr><td>L2</td><td>test design</td><td>какие тесты нужны и почему именно они</td></tr>
+          <tr><td>Layer 2</td><td>review в CI/gate</td><td>кто и на каком этапе пропускает изменение дальше</td></tr>
+        </tbody>
+      </table>
+      <p>То есть L2 здесь не живёт отдельно от L1: это тот момент, когда общий план проверки превращается в конкретное решение о тестах.</p>
+      <p>Допустим, в <code>TASK_SPEC.md</code> уже есть L1-план крупными мазками:</p>
+      <pre><code>## План проверки
+- добавить regression test на duplicate refund
+- прогнать проверку refund endpoint
+- сделать быстрый smoke critical path</code></pre>
+      <p>А вот L2 уже конкретизирует и превращает его в решение дизайна: какой именно regression check, для какого сценария, где хватает unit, где идём выше, что сознательно не трогаем:</p>
+      <pre><code>## Стратегия тестирования
+- проверить duplicate refund как приоритетный regression-риск
+- покрыть API-контракт возврата на happy path и double-submit
+- зафиксировать smoke для цепочки order -> refund -> ledger entry
+- не трогать cross-currency refunds в этом PR</code></pre>
+      <p>Разница кажется тонкой только на первый взгляд, но на деле она очень важна. L1 говорит: «проверки нужны». L2 говорит: «вот эти дадут лучший сигнал за разумную стоимость». Не код, а инженерное решение.</p>
+    </section>
+
+    <section>
+      <h2>3. Risk-based testing: что тестировать первым</h2>
+      <p>Risk-based testing на практике гораздо проще и полезнее, чем звучит. Не нужно представлять себе талмуд на сто страниц и менеджера с таблицей в Excel размером с подземный паркинг. Вы оцениваете две оси.</p>
+      <p>Первая — <strong>business risk</strong>. Если баг уходит в прод, что реально страдает? Деньги, доступ пользователей, внешний контракт API, доверие, критичный пользовательский путь. В Commerce OS возвраты, платежи, создание заказов, права доступа и публичные API стоят высоко.</p>
+      <p>Вторая — <strong>change risk</strong>: насколько рискован сам текущий PR. Большой diff, незнакомый модуль, слабое покрытие, ветвящаяся логика, затронутая интеграция, свежий рефакторинг рядом, много изменённых файлов.</p>
+      <table>
+        <thead><tr><th>Что оцениваем</th><th>Вопрос</th><th>Пример в Commerce OS</th></tr></thead>
+        <tbody>
+          <tr><td>Business risk</td><td>Насколько больно, если баг уйдёт в прод?</td><td>лишний refund = потеря денег и некорректная отчётность</td></tr>
+          <tr><td>Change risk</td><td>Насколько вероятно, что именно этот PR что-то сломает?</td><td>затронуты controller, service и запись в БД сразу</td></tr>
+        </tbody>
+      </table>
+      <p>Когда обе оси высокие, тестовый фокус должен быть максимально собранным. Не «покрыть всё подряд», а закрыть сценарии, где цена ошибки максимальна: повторная отправка, потеря идемпотентности, рассинхрон между API-ответом и записью в БД. Для текстовой валидации фильтра каталога хватит стратегии полегче.</p>
+      <p>Именно здесь начинается зрелое тестирование: вы перестаёте относиться ко всем частям системы как к одинаково важным. Не цинизм, а инженерная честность. Распределяете внимание равномерно — значит распределяете плохо.</p>
+      <p>В таком подходе чаще всего всплывают одни и те же зоны внимания:</p>
+      <ul>
+        <li>критичные бизнес-сценарии;</li>
+        <li>недавние изменения;</li>
+        <li>аутентификация и права доступа;</li>
+        <li>валидация входных данных;</li>
+        <li>операции с деньгами и данными;</li>
+        <li>внешние интеграции;</li>
+        <li>публичные API-контракты;</li>
+        <li>обработка ошибок;</li>
+        <li>баги, которые уже случались;</li>
+        <li>области с известным слабым покрытием.</li>
+      </ul>
+      <p>Не «тестировать всё» — а сигналы, куда смотреть первым.</p>
+      <div class="callout">Самая взрослая часть подхода — <strong>Risks not covered</strong>. «Cross-currency refunds не покрываем этим PR» — не признание слабости, а честная граница защищённости.</div>
+    </section>
+
+    <section>
+      <h2>4. Coverage: датчик, но не цель</h2>
+      <p>У покрытия репутация слегка трагическая. Цифра понятная, график красивый — за измеримость его любят и за неё же превращают в фетиш. А фетиши в инженерии — штука обычно дорогая.</p>
+      <p>Самая точная аналогия здесь такая: coverage похожа на шагомер. 10 000 почти наверняка лучше, чем 300. Но сам по себе шагомер не доказывает, что вы пришли туда, куда хотели: можно намотать круги по квартире и никуда не добраться. В тестах та же история — высокий процент легко получить дешёвыми тестами на мелкие функции, замокав всё подряд и проверяя детали реализации вместо поведения. Отчёт будет красивый. Уверенность — фальшивая.</p>
+      <table>
+        <thead><tr><th>Ситуация</th><th>Coverage</th><th>Насколько это успокаивает</th></tr></thead>
+        <tbody>
+          <tr><td>Много unit-тестов на форматтеры, мапперы и вспомогательные функции, но refund flow почти не затронут</td><td>90%</td><td>Слабо: критичный риск всё ещё жив</td></tr>
+          <tr><td>Меньше общее покрытие, но защищены duplicate refund, API-контракт возврата и smoke критичного пути</td><td>55%</td><td>Сильно: дорогой риск закрыт доказательствами</td></tr>
+        </tbody>
+      </table>
+      <p>Это не аргумент против покрытия как такового. Как датчик coverage полезна: подсказывает слепые зоны, где база провисает, где после рефакторинга внезапно исчезли проверки. Но как цель работает плохо. Скажете «добить до 80%» — команда начнёт добивать процент. Скажете «доказать, что refund-сценарий безопасен» — разговоры станут другими.</p>
+      <p>Поэтому в хорошей стратегии цифра может упоминаться, но не быть смысловым центром документа. Центр — поведение, риски и причины выбора. Остальное — телеметрия.</p>
+    </section>
+
+    <section>
+      <h2>5. Хорошая test strategy короткая и рабочая</h2>
+      <p>На этом этапе хочется получить артефакт, который можно открыть и реально работать, а не медитировать на правильные слова. И это хорошая новость: длинный документ здесь обычно хуже короткого — стратегия-роман перестаёт читаться ровно тогда, когда особенно нужна.</p>
+      <p>Для средних и рискованных изменений её удобно оформлять отдельным <code>TEST_STRATEGY.md</code>. В небольшом bugfix та же структура спокойно живёт секцией в <code>TASK_SPEC.md</code>, в описании PR или в заметке для review. Важна не магия имени, а решение о приоритетах.</p>
+      <pre><code># Стратегия тестирования — refund flow (T-01)
+## Unit
+- refund amount calculation: full, partial, boundary values
+## Интеграция / API
+- POST /orders/{id}/refund: happy path, double-submit, expired window
+- refund record created exactly once on retry
+## Smoke
+- critical path: place order -> approve refund -> ledger entry
+## Ручные проверки
+- admin UI shows updated refund state immediately
+## Не покрытые риски
+- cross-currency refunds
+- partial refund cancellation flow</code></pre>
+      <p>Чем хорош такой файл? Во-первых, он короткий. Во-вторых, не спорит про фреймворки, не расписывает соглашения об именовании, не притворяется двадцатичасовым курсом — фиксирует решение о приоритетах.</p>
+      <p>Секции здесь полезно воспринимать не как экзаменационные вопросы, а как полки в шкафу:</p>
+      <ul>
+        <li><strong>Unit</strong> — изолированная логика;</li>
+        <li><strong>Integration / API</strong> — где нужен более реалистичный сигнал;</li>
+        <li><strong>Smoke</strong> — короткая проверка жизнеспособности critical path;</li>
+        <li><strong>Manual checks</strong> — то, что пока невыгодно автоматизировать;</li>
+        <li><strong>Risks not covered</strong> — честная фиксация границ.</li>
+      </ul>
+      <div class="callout">Стратегия пишется до test code. Стратегия задним числом — декоративный документ, который не управляет работой, а описывает её.</div>
+      <p>И ещё один тихий, но важный критерий качества: в стратегии видно, чего вы <strong>не</strong> делаете. У начинающих часто есть ощущение, что документ обязан изображать полноту, — а сильный инженерный документ умеет ограничивать.</p>
+    </section>
+
+    <section>
+      <h2>6. Claude помогает со стратегией, но не решает за вас</h2>
+      <p>Теперь самое интересное: как встроить Claude в этот процесс так, чтобы он действительно ускорял работу, а не превращал тестирование в красивую случайность? Главный принцип здесь очень простой: <strong>Claude собирает кандидатов и структурирует решение, но не решает за вас, что считать достаточным доказательством.</strong></p>
+      <pre><code>Read TASK_SPEC.md and the affected files under src/refunds/.
+Propose a risk-prioritized test strategy:
+- what to test first,
+- at what level,
+- what not to test in this PR and why.
+Do not write test code yet.</code></pre>
+      <p>Обратите внимание на последнюю строку — она здесь делает почти всю магию. Без неё модель очень быстро соскальзывает из режима проектирования в режим генерации, а нам сейчас нужен именно дизайн.</p>
+      <p>Если вы используете Workflow Kit, это поведение полезно закрепить отдельным skill — его <code>SKILL.md</code>:</p>
+      <pre><code>---
+name: test-strategy
+description: Build a risk-prioritized test strategy before writing any test code.
+when_to_use: before tests for a feature, bugfix or refactor
+allowed_tools: read, grep, run_tests_read_only
+---
+Ограничения:
+- Do not write test code.
+- Coverage % is not the goal.
+- Always include "Risks not covered".</code></pre>
+      <p>Такой skill особенно хорош тем, что выносит правильное поведение из головы разработчика в поддерживаемый артефакт команды. Новая сессия, другой человек, свежий Claude — правило остаётся.</p>
+      <p>Отдельно стоит помнить про контекст. Тестовая работа — хороший кандидат для отдельной, более чистой сессии или read-only исследования. В длинной implementation-сессии, где уже спорили с логами и пару раз ходили не туда, стратегия расплывается. Нужна ясность: task spec, affected files, тесты, риски — ничего лишнего.</p>
+      <div class="callout">Вы не просите «сделай тесты», вы просите помочь принять решение о тестовом дизайне. Стратегия готова до первой строки test code — но главное инженерное решение уже принято.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>«Напиши тесты» — слишком широкая постановка; сначала нужна test strategy.</li>
+        <li>Стратегия отвечает: какое поведение опаснее всего оставить без проверки.</li>
+        <li>Test strategy пишется до test code, иначе она лишь описывает уже сделанное.</li>
+        <li>L1 — общий план проверки; L2 — test design; Layer 2 — review-гейт в CI.</li>
+        <li>Risk-based testing оценивает business risk и change risk.</li>
+        <li>Высокий business risk + высокий change risk требует самого собранного тестового фокуса.</li>
+        <li>Не все части системы одинаково важны; равномерное внимание — плохое распределение.</li>
+        <li>В стратегии должны быть явно названы <code>Risks not covered</code>.</li>
+        <li>Coverage — датчик слепых зон, а не цель и не доказательство защищённости.</li>
+        <li>Хорошая стратегия короткая и рабочая: Unit, Integration/API, Smoke, Manual, Risks not covered.</li>
+        <li>Claude собирает кандидатов и структурирует решение, но не решает, что считать достаточным доказательством.</li>
+        <li>Запрос к Claude должен явно запрещать test code и требовать, что не тестировать и почему.</li>
+        <li>Тестовая работа выигрывает от чистой read-only сессии.</li>
+        <li>Хорошая стратегия показывает не только что вы делаете, но и чего сознательно не делаете.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> составить короткую risk-prioritized <code>TEST_STRATEGY.md</code> для учебного изменения refund flow — до написания тестового кода.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте <code>TASK_SPEC.md</code> для вымышленного PR: <code>POST /orders/{id}/refund</code> должен исключать duplicate refund, создавать запись ровно один раз и корректно обрабатывать истёкшее окно возврата. Cross-currency refunds явно вне scope. Не используйте рабочий проект.</li>
+        <li>Оцените две оси риска: business risk (деньги, API-контракт, ledger, доверие) и change risk (controller + service + запись в БД, размер diff, слабое покрытие). Запишите 3–5 рисков в таблицу с приоритетом.</li>
+        <li>Если используете Claude Code, дайте read-only запрос: прочитать <code>TASK_SPEC.md</code> и затронутые файлы, предложить стратегию — что тестировать первым, на каком уровне, что не тестировать и почему; test code не писать. Без Claude Code сопоставьте риски с уровнями тестов вручную.</li>
+        <li>Создайте <code>TEST_STRATEGY.md</code> с секциями Unit, Integration/API, Smoke, Manual checks, Risks not covered. Для каждой выбранной проверки укажите, какой риск она закрывает.</li>
+        <li>Проверьте, что стратегия помещается на экран, покрывает самые дорогие риски, честно называет непокрытое и не превращает coverage в цель. Тестовый код не пишите.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> составьте стратегию вручную по тем же критериям; роль Claude — только предложить кандидатов, решение о приоритетах остаётся за вами.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В стратегии явно оценены business risk и change risk.</li>
+        <li>Duplicate refund и double-submit попали в приоритетные проверки.</li>
+        <li>Для рискованных сценариев выбран подходящий уровень: unit, API, integration, smoke или manual.</li>
+        <li>Есть секция <code>Risks not covered</code> с объяснением границ.</li>
+        <li>Coverage не является смысловым центром документа.</li>
+        <li>Стратегия короткая и читается за пару минут.</li>
+        <li>Claude-запрос содержит запрет на test code и требование назвать, что не тестируется.</li>
+        <li>Тестовый код не написан; нет реальных секретов и изменений в рабочем проекте.</li>
+        <li>Если Claude Code недоступен, стратегия составлена вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>19 уровень · лекция 1. Сначала риск и test strategy, потом test code. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level19.lecture01?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

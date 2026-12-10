@@ -22,6 +22,7 @@
 - **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 13** — уровень 17, лекции 1–5: issue-to-PR workflow, intake, plan-mode investigation, Implementation Plan, PR slices и reviewable implementation path; практика issue-to-PR, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 14** — уровень 18, лекции 1–5: controlled implementation loop, debugging/root cause analysis, bug fixing с regression evidence, commit/PR packaging и diff-based verification с L1 review; отдельная практика «три diff», 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 14](src/main/webinar14/COVERAGE.md).
+- **Вебинар 15** — уровень 19, лекция 1: test strategy и risk-based testing; презентация ожидается.
 
 ## Навигация
 
@@ -39,6 +40,7 @@
 - [Вебинар 12](src/main/webinar12/README.md)
 - [Вебинар 13](src/main/webinar13/README.md)
 - [Вебинар 14](src/main/webinar14/README.md)
+- [Вебинар 15](src/main/webinar15/README.md)
 
 ## Практики
 
