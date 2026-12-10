@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Unit, integration и API-тесты: выбор уровня под риск, границы каждого уровня, тестовый стек и дисциплина Claude.">
+  <title>Claude Code — 19 уровень, лекция 3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture2/index.html" style="color:#f5a66b;text-decoration:none;">← Лекция 2</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Test levels</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">19 уровень · лекция 3</div>
+    </header>
+
+    <div class="lead">
+      «Тест» — это не любой файл с assert. Unit проверяет правило, integration — стык компонентов, API — обещание клиенту. Уровень выбирается под конкретный риск, а не по привычке.
+    </div>
+
+    <section>
+      <h2>1. «Тест» — это ещё не ответ</h2>
+      <p>Слово «тест» само по себе почти ничего не говорит. Когда вы только начинаете работать с тестами, кажется, что тест — это любой файл с assert. Но один и тот же баг проверяется на разных уровнях, и от уровня зависит всё: скорость, надёжность, стоимость поддержки и то, поймаете вы реальную проблему или красиво промахнётесь мимо неё.</p>
+      <p>Когда приоритетный сценарий уже выбран и TDD-ритм понятен, следующий вопрос неизбежен: <strong>на каком уровне ставить проверку</strong>. Один риск, разные способы, разная цена сигнала.</p>
+      <p>Возьму Commerce OS и знакомый возврат заказа. Представим, что вы правите логику в refunds. Есть правило «после 14 дней возврат запрещён», есть сервис, создающий заявку, есть база, есть endpoint <code>POST /api/orders/{id}/refund</code>, которым пользуется админка. На бумаге — одна задача. Внутри — три разных вопроса.</p>
+      <ul>
+        <li>«Можно ли вообще делать возврат после 14 дней?» — вопрос к чистому бизнес-правилу.</li>
+        <li>«Не создаёт ли сервис две заявки, если пользователь нажал кнопку дважды?» — риск на стыке сервиса и хранилища.</li>
+        <li>«Что увидит клиент, если отправит отрицательную сумму?» — вопрос к HTTP-контракту.</li>
+      </ul>
+      <table>
+        <thead><tr><th>Вопрос</th><th>Лучший первый уровень</th></tr></thead>
+        <tbody>
+          <tr><td>Разрешён ли возврат после 14 дней?</td><td>Unit</td></tr>
+          <tr><td>Создаётся ли только одна заявка при повторном запросе?</td><td>Integration</td></tr>
+          <tr><td>Вернёт ли endpoint 400 Bad Request на отрицательную сумму?</td><td>API</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Нет «самого правильного» уровня теста вообще. Есть уровень, который лучше отвечает на конкретный риск.</div>
+      <p>Проверять простое правило возврата через HTTP, базу и половину Spring Boot — как ехать за хлебом на грузовике: доедете, но слишком дорого. Свести же всё к unit-тестам — и вы не заметите, как на реальном стыке компонентов система разваливается бодро и совсем не по unit-правилам.</p>
+    </section>
+
+    <section>
+      <h2>2. Unit-тест: проверка правила, а не всего мира</h2>
+      <p>Unit-тест особенно хорош там, где нужно проверить изолированное правило, а не весь мир. Поэтому с них удобно начинать: компактные, честные по формулировке вопроса. Бизнес-правила, валидаторы, расчёты, небольшая логика без базы, сети и HTTP — их территория. Нужен точный ответ на один вопрос — unit обычно первый хороший инструмент.</p>
+      <p>Допустим, в Commerce OS есть класс <code>RefundPolicy</code>, который решает, можно ли одобрить возврат. Чистая логика: сколько дней прошло, был ли возврат раньше, не истёк ли период. Если баг в том, что возврат разрешался на пятнадцатый день, поднимать HTTP, JSON, контроллер и базу незачем. Нужен короткий тест на само правило.</p>
+      <pre><code>import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class RefundPolicyTest {
+    @Test
+    void forbidsRefundAfter14Days() {
+        assertFalse(RefundPolicy.canRefund(15, false)); // после 14 дней возврат запрещён
+    }
+}</code></pre>
+      <p>Этот пример хорош не потому, что он маленький, а потому, что точно отвечает на вопрос. Сломается правило — увидите сразу. Тест быстрый, не зависит от состояния среды, не заставляет гадать, где проблема: в логике, в JSON или в настройке Spring. Для TDD — подарок: failing test, правка, зелёный, дальше.</p>
+      <p>Но у unit-теста есть честные ограничения. О том, как логика живёт внутри приложения, он почти ничего не скажет: не знает, как данные читаются из базы, не видит транзакцию, не видит сериализацию JSON, не заметит, что сервис создал две записи вместо одной.</p>
+      <p>Отсюда частая ошибка: разработчик или Claude пишет прекрасный unit-тест на «математику», а настоящий баг сидит на стыке сервиса и репозитория. Формально тест есть — риск не закрыт.</p>
+      <div class="callout">Unit-тест — это не «самый лёгкий тест, который удалось написать», а тест на изолированное правило. Вопрос про взаимодействие компонентов — честно поднимайтесь уровнем выше.</div>
+      <p>Claude обожает предлагать unit-тесты: их легче генерировать. Тем важнее ваш контроль — вы проверяете не красоту синтаксиса, а соответствие реальному риску.</p>
+    </section>
+
+    <section>
+      <h2>3. Integration-тест: стык важнее отдельной детали</h2>
+      <p>Если риск живёт на стыке компонентов, unit-теста уже мало. Как только баг сидит не в одной функции, а в связке нескольких частей системы, unit слишком сильно упрощает реальность — тут и выходят integration-тесты. Они проверяют, как вместе работают сервис, репозиторий, транзакция, маппинг, тестовая база. Не «одна формула», а маленький кусок живого приложения.</p>
+      <p>Представим, что пользователь отправляет запрос на возврат дважды. Бизнес-правило может быть идеальным, а система всё равно создаст две одинаковые заявки. Причина уже не в <code>RefundPolicy</code>, а в связке <code>RefundService</code> + <code>RefundRequestRepository</code>. Замокаете репозиторий полностью — тест выйдет удобным, но опасно приглаженным: он проверит то, что вы сами придумали для mock-объекта, а не поведение на реальном стыке.</p>
+      <pre><code>import java.math.BigDecimal;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest
+class RefundServiceTest {
+    @Autowired RefundService refundService;
+    @Autowired RefundRequestRepository repository;
+
+    @Test
+    void doesNotCreateDuplicateRequest() {
+        refundService.requestRefund(101L, new BigDecimal("50.00"));
+        refundService.requestRefund(101L, new BigDecimal("50.00"));
+
+        assertEquals(1, repository.count()); // дубль не создаётся
+    }
+}</code></pre>
+      <p>Да, такой тест тяжелее unit-теста: поднимает контекст, требует времени и аккуратности. Но проверяет ровно то место, где живёт риск. Дубль проскакивает из-за особенностей репозитория, транзакции или уникального ограничения — unit об этом не узнает. Integration узнает, потому что смотрит на настоящий стык, а не на учебную картинку.</p>
+      <p>При этом integration-тест не обязан поднимать «весь мир». Это ещё одна любимая крайность новичков и иногда самого Claude: раз уж мы делаем integration, давайте поднимем всё приложение, все модули и, возможно, Луну. Не надо.</p>
+      <div class="callout">Хороший integration-тест узкий — конкретная связка, конкретный риск. Следуйте существующим test slices, Testcontainers и тестовому профилю, а не приносите новый фреймворк ради красоты.</div>
+    </section>
+
+    <section>
+      <h2>4. API-тест: смотреть глазами клиента</h2>
+      <p>API-тест защищает внешний контракт приложения. Здесь вас интересует не только внутренняя логика, но и то, что реально увидит клиент: URL, статус ответа, JSON, валидация, иногда авторизация. Integration спрашивает «работают ли вместе сервис и репозиторий», API — «что именно получает внешний потребитель и не сломали ли мы обещанный контракт?»</p>
+      <p>Вернёмся к <code>POST /api/orders/{id}/refund</code>. Пусть у вас уже есть корректное бизнес-правило и сервис создаёт ровно одну заявку. Но фронтенд всё равно может прислать отрицательную сумму. Если endpoint по контракту обязан вернуть <code>400 Bad Request</code>, это стоит защитить отдельным тестом. Важно не то, какой метод контроллера вызвался внутри, а какой HTTP-результат вышел наружу.</p>
+      <pre><code>import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(RefundController.class)
+class RefundControllerTest {
+    @Autowired MockMvc mvc;
+
+    @Test
+    void returnsBadRequestForNegativeAmount() throws Exception {
+        mvc.perform(post("/api/orders/101/refund")
+                .contentType("application/json")
+                .content("{\"amount\":\"-10.00\"}"))
+            .andExpect(status().isBadRequest()); // 400 Bad Request
+    }
+}</code></pre>
+      <p>Такой тест особенно полезен, когда endpoint уже кто-то использует: админка, фронтенд, внешний интегратор, мобильное приложение. В таких случаях поломка контракта часто больнее поломки внутренней детали. Сервис идеален, а клиент получает 500 вместо ожидаемого 400 — реальный баг, который unit и integration порой просто не замечают.</p>
+      <p>Здесь есть свой типичный промах. Новичок пишет API-тест, а внутри проверяет не контракт, а внутренности: какой сервисный метод вызвался, какой private mapper сработал, какой DTO собрался. Это не API-тест, а попытка одной проверкой охватить всё на свете.</p>
+      <div class="callout">API-тест должен смотреть глазами клиента: статус, тело ответа, формат ошибки, заголовки, доступность маршрута. Полезли внутрь контроллера — тест выбрал не свою работу.</div>
+    </section>
+
+    <section>
+      <h2>5. Выбор уровня и дисциплина Claude в стеке</h2>
+      <p>На практике один тест на задачу нужен почти никогда. Обычно нужен набор датчиков на разных уровнях, и каждый ловит свой тип поломки. Хороший тестовый дизайн — не фан-клуб одного вида тестов, а аккуратная система проверок на разных границах.</p>
+      <ul>
+        <li>Вопрос «верно ли это правило?» — начинайте с <strong>unit</strong>.</li>
+        <li>Вопрос «правильно ли работают вместе две части системы?» — это <strong>integration</strong>.</li>
+        <li>Вопрос «что увидит внешний клиент?» — нужен <strong>API-тест</strong>.</li>
+      </ul>
+      <p>Одна задача нередко требует нескольких уровней сразу. Для refund-сценария это естественно: unit защищает правило 14 дней, integration следит за отсутствием дублей, API страхует контракт 400 Bad Request.</p>
+      <p>В работе с Claude здесь особенно важна дисциплина. Скажете просто «напиши тесты для refund» — модель попробует сделать всё подряд, а заодно притащит новый helper, новую библиотеку и новый стиль именования, потому что ей так удобнее. Сначала заземляйте Claude в существующий проектный паттерн. Не в абстрактное «как правильно в Java», а именно в то, как это устроено в вашем Commerce OS.</p>
+      <pre><code>Сначала прочитай тесты в src/test/java/com/acme/refunds/.
+Добавь integration-тест для RefundService в существующем стиле.
+Не меняй production-код.
+Не добавляй новые тестовые библиотеки и новые helper-классы без согласования.</code></pre>
+      <p>Здесь сильна не магия формулировки, а границы. Вы не просите «сделать красиво». Вы говорите, где смотреть, какой уровень нужен, чего трогать нельзя и что считается нарушением дисциплины.</p>
+      <div class="callout">Сначала читать тесты рядом, потом писать свои. Не наоборот.</div>
+      <p>Ещё лучше, когда это знание закреплено в <code>CLAUDE.md</code> проекта, а не живёт только у вас в голове:</p>
+      <pre><code>## Тестовый стек Commerce OS
+- Backend: JUnit 5 + Spring Boot Test + MockMvc
+- Сначала читать тесты в том же пакете и копировать их стиль
+- Не добавлять новые библиотеки и новые test helpers без согласования
+- Если риск на стыке компонентов, не упрощать его до unit-теста</code></pre>
+      <p>Это маленький фрагмент, но он делает важную вещь: не даёт Claude устроить локальную революцию в тестовом стеке. Где-то уже MockMvc, где-то RestAssured, где-то специализированные test slices. Задача модели — не принести «лучший в мире» стиль, а встроиться в существующий.</p>
+      <p>Если у команды уже есть Workflow Kit, эту логику можно упаковать ещё строже — например, в отдельный агент или skill для тестов. Но правило остаётся тем же. Сначала выбираете уровень теста по риску. Потом заставляете Claude читать существующие примеры. И только потом разрешаете писать код.</p>
+      <p>Хороший набор тестов в Commerce OS — не склад случайных проверок, а система точных датчиков. Unit ловит поломку правила, integration — поломку стыка, API — поломку обещания клиенту.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>«Тест» — это не любой файл с assert; уровень теста выбирается под риск.</li>
+        <li>Нет одного «самого правильного» уровня теста.</li>
+        <li>Unit проверяет изолированное правило: бизнес-логику, валидатор, расчёт.</li>
+        <li>Unit быстрый и точный, но не видит базу, транзакции, JSON и стыки компонентов.</li>
+        <li>Integration проверяет конкретную связку: сервис + репозиторий, транзакцию, маппинг.</li>
+        <li>Integration не должен поднимать весь мир; следуйте существующим test slices.</li>
+        <li>API-тест защищает внешний контракт: статус, тело, формат ошибки, маршрут.</li>
+        <li>API-тест не должен проверять private mapper или вызов внутреннего метода.</li>
+        <li>Одна задача часто требует нескольких уровней: unit + integration + API.</li>
+        <li>Эвристика: правило → unit; стык → integration; глазами клиента → API.</li>
+        <li>Сначала читать соседние тесты и копировать стиль проекта, потом писать.</li>
+        <li>Claude любит unit-тесты и новые helper'ы; ограничивайте его существующим стеком.</li>
+        <li>Запрещайте новые библиотеки и helper-классы без согласования.</li>
+        <li>Тестовый стек и правила фиксируются в <code>CLAUDE.md</code>.</li>
+        <li>Хороший набор тестов — система датчиков на разных границах, а не склад случайных проверок.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> выбрать правильный уровень для трёх рисков refund-сценария и написать один минимальный unit-тест, не меняя production-код и тестовый стек.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте <code>TASK_SPEC.md</code> с тремя рисками вымышленного refund flow: правило «после 14 дней возврат запрещён»; повторный запрос не должен создавать вторую заявку; API на отрицательную сумму возвращает <code>400 Bad Request</code>.</li>
+        <li>Заполните <code>TEST_LEVELS.md</code> таблицей: риск, вопрос, лучший уровень (unit / integration / API), почему именно он, что нельзя мокать или проверять на этом уровне.</li>
+        <li>Создайте минимальный <code>refund-policy.mjs</code> с функцией <code>canRefund(daysSincePurchase, alreadyRefunded)</code> и напишите unit-тест на границу 14/15 дней. Запустите тест; если используете другой учебный стек, сохраните ту же логику.
+          <pre><code>export function canRefund(daysSincePurchase, alreadyRefunded) {
+  return daysSincePurchase &lt;= 14 &amp;&amp; !alreadyRefunded;
+}</code></pre>
+        </li>
+        <li>Для двух оставшихся рисков напишите в <code>TEST_LEVELS.md</code> скелеты проверок: для integration — какая связка и какой наблюдаемый результат; для API — маршрут, вход, ожидаемый статус и тело. Не проверяйте внутренние методы и не добавляйте новые библиотеки.</li>
+        <li>Если используете Claude Code, сначала попросите его прочитать существующие тесты в папке и повторить стиль; затем — написать только выбранный уровень без production-кода. Сверьте diff и убедитесь, что не появилось новых helper'ов и фреймворков.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или Node недоступны:</strong> карта уровней и скелеты проверок составляются вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Для каждого из трёх рисков выбран уровень и объяснено почему.</li>
+        <li>Unit-тест проверяет правило и границу 14/15 дней, а не «функция существует».</li>
+        <li>Integration-скелет называет конкретную связку и наблюдаемый результат, а не весь мир.</li>
+        <li>API-скелет проверяет статус и тело ответа глазами клиента.</li>
+        <li>В тестах нет проверок private mapper или внутреннего вызова без необходимости.</li>
+        <li>Claude-запрос требует сначала прочитать соседние тесты и не добавлять новые библиотеки.</li>
+        <li>Production-код не изменён; нет реальных секретов и рабочих данных.</li>
+        <li>Если Claude Code или Node недоступны, карта уровней и скелеты составлены вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>19 уровень · лекция 3. Unit — правило, integration — стык, API — обещание клиенту. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level19.lecture03?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

@@ -4,5 +4,6 @@
 
 - [Лекция 1 — Test strategy и risk-based testing](lecture1/index.html)
 - [Лекция 2 — AI-assisted test generation и TDD loop](lecture2/index.html)
+- [Лекция 3 — Unit, integration и API-тесты](lecture3/index.html)
 
 Презентация вебинара 15: ожидается.
