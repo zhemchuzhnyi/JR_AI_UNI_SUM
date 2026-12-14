@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Уровень 19 — контрольные вопросы по test strategy, TDD loop, уровням и ролям тестов, test data и quality review.">
+  <title>Уровень 19 — контрольные вопросы — Claude Code</title>
+  <style>
+    :root { color-scheme: dark; --bg:#111318; --panel:#1a1e26; --text:#f1f2f4; --muted:#a5adba; --accent:#f5a66b; --line:#303642; --green:#a8d8a0; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 0,#33261f 0,transparent 34rem),var(--bg); color:var(--text); font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(920px,calc(100% - 36px)); margin:0 auto; padding:48px 0 80px; }
+    h1 { margin:18px 0 22px; font-size:clamp(2rem,6vw,3.4rem); line-height:1.08; letter-spacing:-.04em; }
+    h2 { margin:38px 0 14px; padding-top:18px; border-top:1px solid var(--line); font-size:1.35rem; }
+    p { margin:12px 0; }
+    ol, ul { margin:10px 0; padding-left:1.5rem; }
+    li { margin:10px 0; }
+    strong { color:#fff; }
+    code { color:var(--green); }
+    a { color:var(--accent); }
+    footer { margin-top:40px; color:var(--muted); font-size:.9rem; }
+    @media (max-width:620px) { main { padding-top:30px; } h1 { font-size:2rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
+      <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a>
+      <a href="lecture5/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 5</a>
+    </nav>
+    <h1>Уровень 19 — контрольные вопросы</h1>
+    <p>Контрольный блок по 5 лекциям уровня 19: 30 открытых вопросов с короткими ответами и ссылками на конспекты. 25 базовых покрывают test strategy, TDD loop, уровни/роли тестов, test data и quality review, 5 прикладных — правку тестов, CI evidence, uncovered scenarios, шумный diff и ручной merge.</p>
+
+<h2>Лекция 1 — Test strategy и risk-based testing</h2>
+<ol start="1">
+  <li><strong>Почему запрос «напиши тесты» к Claude обычно даёт слабый результат?</strong><br>
+    Это слишком широкая постановка: Claude выбирает то, что проще сгенерировать — ближайшую функцию, happy path, красивые имена и unit-тесты на всё подряд. Стратегия должна сначала ответить, какое поведение опаснее всего оставить без проверки, а уже потом писать test code.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какие две оси оценивает risk-based testing?</strong><br>
+    Business risk — насколько больно, если баг уйдёт в прод: деньги, доступ, API-контракт, доверие. Change risk — насколько вероятно, что именно этот PR что-то сломает: большой diff, незнакомый модуль, слабое покрытие, интеграции, рефакторинг.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какую роль играет блок «Risks not covered» в test strategy?</strong><br>
+    Он честно фиксирует, какие риски PR сознательно не закрывает. Это не признание слабости, а граница защищённости: команда и ревьюер видят, что осталось непроверенным, и могут вынести это в follow-up.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Чем L1, L2 и Layer 2 review отличаются друг от друга?</strong><br>
+    L1 — общий план проверки: чем и как проверим результат. L2 — test design: какие тесты нужны и почему именно они. Layer 2 review — review-гейт в CI, который решает, кто и на каком этапе пропускает изменение дальше.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Как SPEC становится входом для тестов?</strong><br>
+    Тесты выводятся из acceptance criteria, а не из текущего кода. Каждый AC даёт минимум один тест; секция Risks важнее Goal, потому что из неё берутся негативные сценарии. SPEC может начинаться с пяти строк и дополняться по ходу.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+</ol>
+
+<h2>Лекция 2 — AI-assisted test generation и TDD loop</h2>
+<ol start="6">
+  <li><strong>Чем «честно красный» тест отличается от технически красного?</strong><br>
+    Честно красный тест падает на текущем поведении по правильной причине: нужного поведения ещё нет, и тест различает старое и новое. Технически красный падает из-за импорта, опечатки в URL, сломанной фикстуры или отсутствующего mock — это не доказательство red.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Какую роль играет QA-агент в свежем контексте?</strong><br>
+    Он пишет тесты по SPEC и соседним тестам, но не читает src/. В отчёте отдаёт тесты по уровням, summary по каждому тесту одной фразой и список непокрытых сценариев как предложение. Ему не дают права менять production-код.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Когда можно править тест, а когда это запрещено?</strong><br>
+    Только при evidence: изменился SPEC, тест падает по технической причине или доказана flaky двумя прогонами на одном коде. Нельзя менять ожидание 409 на 201, чтобы получить green при живом баге. На green-фазу tests/ закрывают deny-правилом Edit(tests/**).<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Зачем нужен pre-commit hook и почему его недостаточно?</strong><br>
+    Он гоняет быстрые unit-тесты перед commit и даёт агенту быструю обратную связь. Но git commit --no-verify обходит git-хук, а скрипт может обойти файловый deny. Поэтому --no-verify закрывают deny-правилом, а гарантию даёт CI.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Когда режим «по цели» не подходит для TDD?</strong><br>
+    Когда агент может менять test-файлы и «починить» тест вместо кода; когда критерии субъективны; когда сам тест неверный и проверяет реализацию; когда зона чувствительная — auth, платежи, миграции требуют одобрения каждого diff.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+</ol>
+
+<h2>Лекция 3 — Unit, integration и API-тесты</h2>
+<ol start="11">
+  <li><strong>Как выбрать уровень для трёх вопросов: правило 14 дней, дубль заявки, отрицательная сумма?</strong><br>
+    Правило 14 дней — unit, потому что это изолированная бизнес-логика. Дубль заявки при повторном запросе — integration, потому что риск на стыке сервиса и хранилища. Отрицательная сумма и 400 Bad Request — API, потому что это внешний контракт.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Почему integration-тест с реальной БД честнее unit с замоканным репозиторием?</strong><br>
+    Mock возвращает то, что вы сами придумали в тесте, и не показывает транзакцию, уникальные ограничения и реальное сохранение. Integration проверяет конкретную связку и ловит двойное списание или дубль, который mock скрывает.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что должен проверять правильно написанный API-тест?</strong><br>
+    Внешний контракт глазами клиента: маршрут, статус, тело и формат ответа, ошибку, валидацию, при необходимости заголовки и авторизацию. Он не должен проверять приватный mapper или вызов внутреннего метода.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Чем уровень теста отличается от стадии пайплайна?</strong><br>
+    Уровень выбирается по риску: unit, integration, API, E2E. Стадия выбирается по цене прогона: unit — в pre-commit, integration — после commit, API/E2E — на PR. Это две разные оси.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что проверяет unit-тест и чего он не видит?</strong><br>
+    Unit проверяет изолированное правило: валидатор, расчёт, бизнес-логику. Он не видит БД, транзакции, сериализацию JSON, стыки компонентов и побочные эффекты сохранения.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+</ol>
+
+<h2>Лекция 4 — E2E, smoke и regression tests</h2>
+<ol start="16">
+  <li><strong>К какой оси относятся smoke и regression?</strong><br>
+    К оси Suite role — роли теста в наборе. Smoke проверяет, что система жива; regression — что конкретный уже случившийся баг не вернулся. Это не уровни: regression может быть unit, integration, API или E2E.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Какой главный признак хорошего smoke-теста?</strong><br>
+    Он короткий, быстрый и проверяет 1–2 сигнала жизни: сервис поднялся, критичный endpoint отвечает. Smoke — датчик дыма, а не экспертиза здания; он не пытается проверить весь продукт.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Почему regression-тест важен и откуда он рождается?</strong><br>
+    Он страхует от возврата конкретного бага. Лучше всего рождается из bugfix-цикла: воспроизвели баг, написали падающий тест, минимально исправили, тест позеленел. Без него баг может вернуться молча.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Для каких сценариев нужен E2E, а для каких — нет?</strong><br>
+    E2E оставляют для критичных пользовательских путей, где сбой дорог: оформление заказа, подтверждение возврата, вход в админку. Сортировка списка и цвет кнопки — не E2E-задачи; достаточно API/integration или UI-проверки.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Почему «rerun until green» опасен и что делать с flaky?</strong><br>
+    Он скрывает нестабильность и превращает тест в лотерею: зелёный результат ничего не доказывает, команда привыкает игнорировать красное. Нужно найти источник flaky — время, сеть, random, порядок, анимации, селекторы — и изолировать его, а не перезапускать.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+</ol>
+
+<h2>Лекция 5 — Test data, edge cases и quality review</h2>
+<ol start="21">
+  <li><strong>По каким направлениям искать граничные случаи?</strong><br>
+    Ввод, граница значения, права доступа, повторный запрос, внешняя зависимость, время и дата. Это вопросы под конкретное изменение, а не список «протестировать всё всегда».<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Что должен проверять сильный negative scenario, помимо кода ошибки?</strong><br>
+    Отсутствие побочных эффектов: не создана запись, не изменён остаток или статус, не вызван внешний сервис. Например, при amount = 0 проверяем 400 и что repository.count() не изменился.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Почему тестовые фикстуры должны выглядеть «скучно»?</strong><br>
+    Скучные данные вроде demo@example.com и ord-test-1042 безопасны, стабильны и понятны. Они не тащат в репозиторий реальные email, токены, ID и production-данные, но при этом точно воспроизводят бизнес-сценарий.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Какой главный вопрос задать AI-сгенерированному тесту?</strong><br>
+    «Мог бы этот тест пройти, если баг всё ещё существует?» Если да — тест слабый и не отличает старое поведение от нового. Дополнительно проверяют наблюдаемое поведение, mock, flaky-источники и имя теста.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Почему большой тестовый diff не доказывает качество и что помогает его ревьюить?</strong><br>
+    Много тестов может быть шумом: дубли, проверки внутренних методов, реальные данные, flaky и сценарии без связи с риском. Помогают summary по каждому тесту одной фразой, сверка со SPEC и мысленное удаление теста: если утверждение SPEC не теряется — тест лишний.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+
+<h2>Прикладные сценарии</h2>
+<ol start="26">
+  <li><strong>CI красный: тест падает 6 из 20 прогонов на одном коммите. Что это и что делать?</strong><br>
+    Это flaky, и сам красный — evidence. Нельзя делать rerun until green. Нужно оформить ISSUE EVIDENCE с check, test, expected, actual, repro, runs; воспроизвести проблему более быстрым unit/integration-тестом и только потом чинить.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Тест ждёт 409, но агент меняет ожидание на 201, чтобы получить green. Это допустимо?</strong><br>
+    Нет. Это правка теста без evidence, которая скрывает баг. Тест можно менять только если изменился SPEC, упал технический fixture/импорт или доказана flaky. На green-фазу tests/ закрывают deny-правилом Edit(tests/**).<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>QA-агент предложил непокрытые сценарии: qty = 0 и «404 или 409 для неизвестного SKU». Что с ними делать?</strong><br>
+    Оставить как предложение Not covered, выбрать 2–3 сценария по риску из SPEC. Вопрос «404 или 409» — это решение о поведении, его выносят в SPEC, а не сразу в тест. Агент не должен дописывать все сценарии сам.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>PR содержит 16 тестов, часть с реальными данными и mock'ами на проверяемый риск. Что фиксирует review?</strong><br>
+    Это шум, а не автоматическое evidence: реальные данные нарушают безопасность, mock стирает риск, дубли раздувают diff. Нужно сократить набор до тестов, связанных с рисками SPEC, проверить summary по каждому тесту и отсутствие side effects.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Все checks зелёные, агент предлагает смержить PR. Что проверяет человек перед merge?</strong><br>
+    Summary тестов против SPEC — все AC закрыты; правки в tests/ имеют evidence; scope diff против Non-goals не задел лишнее; Verification и Not covered перечислены. Merge делает человек, агенту право merge закрывают deny-правилом.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+</ol>
+
+<h2>Статус</h2>
+<ul>
+  <li>30 вопросов покрывают все 5 лекций уровня 19 и практику вебинара.</li>
+  <li>Вопросы синхронизированы с презентацией вебинара 15.</li>
+  <li>Практика вебинара: <a href="../practice/index.html">ShelfWise pipeline</a>.</li>
+  <li>Аудит покрытия: <a href="../COVERAGE.md">COVERAGE.md</a>.</li>
+  <li>При изменении лекций этот файл нужно обновлять вместе с ними.</li>
+</ul>
+    <footer>Уровень 19 · Claude Code · контрольные вопросы</footer>
+  </main>
+</body>
+</html>

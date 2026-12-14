@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Практика вебинара 15: пайплайн тестирования ShelfWise от SPEC до merge — QA-агент, честный red, защита tests/, pre-commit, integration, ISSUE EVIDENCE и ручной review.">
+  <title>Claude Code — вебинар 15, практика: ShelfWise pipeline</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.08rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по практике" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../level19/lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a>
+      <a href="../level19/lecture5/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 5</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Практика вебинара 15</div>
+      <h1>ShelfWise pipeline</h1>
+      <div class="subtitle">SPEC → QA-агент → red → green → CI → review → merge</div>
+    </header>
+
+    <div class="lead">
+      Проведите одну небольшую задачу через пайплайн тестирования с агентами: SPEC, QA-агент в свежем контексте, честный red, защита tests/, pre-commit, integration, PR/API/E2E, ISSUE EVIDENCE и ручной merge.
+    </div>
+
+    <section>
+      <h2>Что получится</h2>
+      <p>Это отдельное capstone-задание вебинара 15, а не замена практикам в конце лекций. Учебный проект — вымышленный магазин <strong>ShelfWise</strong> и покупка товара со склада. Реальные репозитории, production-данные и секреты не нужны.</p>
+      <ul>
+        <li><code>docs/specs/purchase.md</code> — SPEC с Goal, Acceptance criteria, Risks, Non-goals;</li>
+        <li><code>docs/tests-summary.md</code> — summary по каждому тесту одной фразой и непокрытые сценарии как предложение;</li>
+        <li>тесты по уровням: unit, integration, API (при возможности E2E) для <code>POST /purchases</code>;</li>
+        <li>защита тестов: <code>deny: Edit(tests/**)</code>, запрет <code>git commit --no-verify</code>, запрет <code>gh pr merge</code>;</li>
+        <li>pre-commit/PreToolUse hook для быстрых unit-тестов;</li>
+        <li><code>docs/ISSUE_EVIDENCE.md</code> — пакет evidence для одного красного CI-прогона;</li>
+        <li><code>docs/REVIEW_NOTES.md</code> — ручная сверка summary тестов со SPEC, evidence правок тестов и scope diff против Non-goals;</li>
+        <li>итоговое решение: merge / fix / split / вернуться к SPEC.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Безопасность и рамки</h2>
+      <ul>
+        <li>Работайте в отдельном учебном репозитории с вымышленными SKU, пользователями и заказами. Не используйте рабочий проект.</li>
+        <li>Никаких реальных токенов, email, платёжных данных и production-логов. Фикстуры выглядят «скучно»: <code>SKU-42</code>, <code>demo@example.com</code>, <code>user-test-1</code>.</li>
+        <li>Если нет <code>gh</code>, CI или subagent-инфраструктуры, симулируйте шаг локально и явно пометьте симуляцию.</li>
+        <li>Не выдавайте локальную симуляцию за реальный GitHub Actions или реальный PR.</li>
+        <li>Агент не должен иметь права мержить PR; финальное решение остаётся за человеком.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Исходный SPEC</h2>
+      <pre><code># SPEC — покупка товара со склада (ShelfWise)
+## Goal
+Покупка товара со склада: POST /purchases
+
+## Acceptance criteria
+- qty больше остатка -&gt; 409, остаток не меняется
+- неавторизованный пользователь -&gt; 401, остаток не меняется
+- успешная покупка уменьшает остаток ровно на qty
+
+## Risks
+- две покупки последней единицы одновременно
+- qty = 0 или отрицательный
+
+## Non-goals
+- оплата, доставка</code></pre>
+      <p><code>Risks</code> здесь важнее <code>Goal</code>: из него QA-агент берёт негативные сценарии и конкурентные покупки. Если SPEC сначала из пяти строк — это нормально; дополняйте его по мере обнаружения open questions.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 1. SPEC и границы</h2>
+      <ol>
+        <li>Создайте учебный репозиторий и файл <code>docs/specs/purchase.md</code> с SPEC выше.</li>
+        <li>Добавьте 2–3 существующих соседних теста в <code>tests/</code> — вымышленных, чтобы QA-агент видел стиль проекта. Зафиксируйте baseline-коммит.</li>
+        <li>Проверьте, что в SPEC есть измеримые acceptance criteria, риски и Non-goals. Спорные вопросы поведения, например «404 или 409 для неизвестного SKU», выносите в SPEC как открытый вопрос, а не прячьте в тест.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Шаг 2. QA-агент в свежем контексте</h2>
+      <p>QA-агент читает SPEC и соседние тесты, но не читает <code>src/</code>. Если используете Claude Code, дайте ему контракт вида:</p>
+      <pre><code>Используй subagent qa-tester.
+Вход: SPEC из docs/specs/purchase.md, соседние тесты в tests/.
+Напиши tests для POST /purchases по acceptance criteria:
+unit, integration и API — уровень выбирай по риску.
+Код в src/ не читай и не меняй.
+В отчёте: каждый тест одной фразой — что проверяет,
+и отдельно — какие сценарии не покрыты (предложение, не код).</code></pre>
+      <p>Без subagent откройте свежую сессию или выполните роль QA вручную, но сохраните ограничение: не подглядывать в реализацию.</p>
+      <p>Результат шага:</p>
+      <ul>
+        <li>тесты по уровням: unit на правило остатка, integration на реальное списание/дубликат, API на 401/409 и тело ответа;</li>
+        <li>summary по каждому тесту одной фразой;</li>
+        <li>список <code>Not covered (proposal)</code> по шести направлениям: ввод, граница, права, повтор, внешняя зависимость, время.</li>
+      </ul>
+      <p>Выберите 2–3 непокрытых сценария по риску. Остальные оставьте предложением, а не дописывайте автоматически.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 3. Честный red до кода</h2>
+      <ol>
+        <li>До изменения <code>src/</code> запустите первый API-тест на <code>qty &gt; stock</code>: ожидается <code>409</code>, остаток не должен измениться.</li>
+        <li>До запуска попросите агента одной фразой объяснить, почему тест должен упасть. После запуска сверьте прогноз с фактическим выводом.</li>
+        <li>Зафиксируйте в <code>docs/ISSUE_EVIDENCE.md</code> или отдельной заметке: тест, expected, actual, почему это поведенческий red, а не ImportError/опечатка URL/сломанная fixture.</li>
+        <li>Если тест зелёный до кода или падает технически — остановитесь и исправьте тест. После этого red не доказан.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Шаг 4. Green, защита тестов и commit</h2>
+      <ol>
+        <li>Закройте <code>tests/</code> от правок на время green-фазы:
+          <pre><code>{
+  "permissions": {
+    "deny": [
+      "Edit(tests/**)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(gh pr merge *)"
+    ]
+  }
+}</code></pre>
+        </li>
+        <li>Developer-агент или вы вручную вносит минимальный код для первого red-теста. Не трогайте оплату, доставку и соседние endpoint'ы.</li>
+        <li>Если тест нужно изменить, зафиксируйте evidence: изменился SPEC, техническая поломка или доказанная flaky. Без evidence тест не правится.</li>
+        <li>Настройте pre-commit/PreToolUse hook на быстрые unit-тесты. Помните: hook — лежачий полицейский, <code>--no-verify</code> закрыт deny-правилом, гарантию даёт CI.</li>
+        <li>Сделайте commit только с ожидаемыми файлами. Проверьте <code>git diff --stat</code> и <code>git log --oneline</code>.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Шаг 5. Integration, PR и красный CI как evidence</h2>
+      <ol>
+        <li>Добавьте integration-тест на реальной тестовой БД/контейнере: две покупки последней единицы не должны увести остаток в минус и создать две записи. Mock базы здесь запрещён — он стирает риск.</li>
+        <li>Подготовьте PR summary: какие тесты добавлены, какой acceptance criterion/risk закрывает каждый, что осталось <code>Not covered</code>.</li>
+        <li>Если есть <code>gh</code>/CI, откройте учебный PR и получите результат checks. Если CI нет, симулируйте один красный прогон API/E2E-теста (например, race на последней единице) и оформите <code>ISSUE EVIDENCE</code>:
+          <pre><code>ISSUE EVIDENCE
+Check: api-tests (PR #58, commit 4f1c2ab)
+Test: test_concurrent_purchase_last_item
+Expected: one purchase 201, one purchase 409
+Actual: both 201, stock = -1
+Repro: pytest tests/api/test_purchases.py -k concurrent --count 20
+Runs: failed 6/20 on the same commit</code></pre>
+        </li>
+        <li>Не делайте rerun until green. Воспроизведите проблему более быстрым unit/integration-тестом, сформулируйте evidence и только потом чините.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Шаг 6. Ручной review и финальное решение</h2>
+      <p>Заполните <code>docs/REVIEW_NOTES.md</code>:</p>
+      <ul>
+        <li>summary тестов против SPEC: все acceptance criteria закрыты?</li>
+        <li>правки в <code>tests/</code>: у каждой есть evidence?</li>
+        <li>scope diff против Non-goals: оплата и доставка не задеты?</li>
+        <li><code>Verification</code> и <code>Not covered</code> перечислены явно;</li>
+        <li>мысленно удалите каждый тест: какое утверждение SPEC перестанет быть доказанным? Если никакое — тест лишний;</li>
+        <li>финальное решение: merge / исправить / разделить PR / вернуться к SPEC.</li>
+      </ul>
+      <p>Merge выполняет человек. Даже если все checks зелёные, это условие для review, а не его замена.</p>
+    </section>
+
+    <section>
+      <h2>Проверка</h2>
+      <ul>
+        <li>SPEC содержит Goal, Acceptance criteria, Risks и Non-goals; Risks использован для негативных сценариев.</li>
+        <li>Тесты выведены из SPEC, а не из текущего кода; QA-агент не читал <code>src/</code>.</li>
+        <li>Есть честный red: тест падал по поведению, прогноз причины совпал с выводом.</li>
+        <li>Тесты распределены по уровням по риску: unit, integration, API; E2E только для критичного пути при наличии.</li>
+        <li>Есть summary по каждому тесту одной фразой и список <code>Not covered</code> как предложение.</li>
+        <li>Правки тестов имеют evidence; <code>deny: Edit(tests/**)</code> и запрет <code>--no-verify</code> настроены.</li>
+        <li>Pre-commit hook гоняет быстрые unit-тесты; integration не поставлен в pre-commit.</li>
+        <li>Integration использует реальную тестовую БД/контейнер, а не mock того самого риска.</li>
+        <li>Красный CI оформлен как <code>ISSUE EVIDENCE</code>, а не как «почини» или rerun until green.</li>
+        <li>Ручной review сверяет summary со SPEC, evidence правок тестов и scope против Non-goals.</li>
+        <li>Финальное решение принято человеком; PR не смержен агентом.</li>
+        <li>Нет реальных секретов, production-данных и изменений в рабочем проекте.</li>
+        <li>Если Claude Code, <code>gh</code> или CI недоступны, соответствующие шаги симулированы локально и явно помечены.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Если инструменты недоступны</h2>
+      <ul>
+        <li>Нет subagent — откройте свежую сессию или выполните QA-роль вручную, не читая <code>src/</code>.</li>
+        <li>Нет CI — сохраните локальный вывод тестов и оформите <code>ISSUE EVIDENCE</code> по тому же формату.</li>
+        <li>Нет <code>gh</code> — создайте <code>PR_DESCRIPTION.md</code> и <code>REVIEW_NOTES.md</code> вручную.</li>
+        <li>Нет hook-инфраструктуры — опишите команду pre-commit и проверьте, что <code>--no-verify</code> запрещён правилом.</li>
+        <li>Нет базы — используйте временную локальную БД/контейнер или явно пометьте integration-шаг как симуляцию.</li>
+      </ul>
+      <p class="muted">Практика успешна, если по артефактам видно, что каждое утверждение SPEC доказано конкретным тестом, тесты не были ослаблены ради green, а финальное решение принял человек.</p>
+    </section>
+
+    <footer>Вебинар 15 · практика ShelfWise pipeline. <a href="https://ru-claude-code-15-7ba7.javarush-university.workers.dev/#slide-1" style="color:#f5a66b;">Презентация</a></footer>
+  </main>
+</body>
+</html>

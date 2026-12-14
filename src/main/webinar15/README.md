@@ -1,6 +1,6 @@
 # Вебинар 15
 
-**Презентация:** будет добавлена после получения ссылки.
+**Презентация:** https://ru-claude-code-15-7ba7.javarush-university.workers.dev/#slide-1
 
 ## Содержание
 
@@ -12,8 +12,17 @@
 - [Лекция 4 — E2E, smoke и regression tests](level19/lecture4/index.html)
 - [Лекция 5 — Test data, edge cases и quality review](level19/lecture5/index.html)
 
+Дополнительно:
+
+- [Практика вебинара — ShelfWise pipeline: от SPEC до merge](practice/index.html)
+- [Уровень 19 — 30 контрольных вопросов](level19/CONTROL_QUESTIONS.html)
+- [Аудит покрытия презентации](COVERAGE.md)
+
 ## Статус
 
 - Создан вебинар 15 и уровень 19.
-- Добавлены лекции 1–5 уровня 19: test strategy/risk-based testing, AI-assisted test generation/TDD loop, unit/integration/API, suite roles (E2E/smoke/regression) и test data/edge cases/quality review.
-- Ссылка на презентацию вебинара 15 ожидается; после её получения будут добавлены `COVERAGE.md`, практика вебинара и синхронизация.
+- Добавлены лекции 1–5 уровня 19: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review.
+- Добавлена ссылка на презентацию вебинара 15.
+- Добавлена отдельная практика вебинара: ShelfWise pipeline от SPEC до merge.
+- Добавлены 30 контрольных вопросов уровня 19: 25 базовых и 5 прикладных.
+- Добавлен `COVERAGE.md`; презентация вебинара 15 синхронизирована с лекциями, практикой и вопросами.

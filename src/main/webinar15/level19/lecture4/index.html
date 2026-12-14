@@ -180,6 +180,41 @@ test("оператор подтверждает возврат из очеред
     </section>
 
     <section>
+      <h2>7. PR, CI и красный результат</h2>
+      <p>PR открывается с summary тестов, а review начинается с них, а не с «127 passed». На PR в CI идут API и E2E. API смотрит на контракт глазами клиента: статус, тело ответа, что изменилось в данных. E2E на каждую кнопку — худшая инвестиция: он медленный и ломается от вёрстки. Оставьте E2E для одного пути, где падение стоит денег: «корзина → покупка». Smoke — короткая проверка «сервис живой и покупка проходит» после деплоя, это роль, а не отдельный уровень. Required checks и gate перед merge — отдельный уровень.</p>
+      <p>CI красный. «Почини» — и агент начнёт с самой вероятной причины, а она часто не та. Вместо этого собирается <strong>ISSUE EVIDENCE</strong> — пакет, с которым агент заходит в новую итерацию:</p>
+      <pre><code>ISSUE EVIDENCE
+Check: api-tests (PR #58, commit 4f1c2ab)
+Test: test_concurrent_purchase_last_item
+Expected: one purchase 201, one purchase 409
+Actual: both 201, stock = -1
+Repro: pytest tests/api/test_purchases.py -k concurrent --count 20
+Runs: failed 6/20 on the same commit</code></pre>
+      <p>Rerun до зелёного — не фикс. Flaky красный — тоже evidence: два прогона на одном коде с разным результатом и есть баг. Упавший API/E2E-тест рождает regression: сначала его воспроизводят unit или integration-тестом во внутреннем цикле — там прогон идёт секунды, а не минуты, — и только потом чинят.</p>
+      <p>Агент ждёт CI, не уходит, пока checks не ответили, и сам забирает evidence. Хватает GitHub CLI и фоновых задач Claude Code: <code>gh pr create</code>, затем <code>gh pr checks --watch</code> в фоне; упал job — <code>gh run view --log-failed</code>; долгоживущий PR — <code>/loop check whether CI passed and address any review comments</code>. Цикл замыкается без вас, но заканчивается на вас. Через <code>gh</code> агент технически может смержить PR сам — закройте <code>"deny": ["Bash(gh pr merge *)"]</code>. Две попытки на гипотезу без нового evidence — норма, дальше агент останавливается и спрашивает. На маленьком PR проще ответить на CI самому.</p>
+      <p>С подпиской Claude весь цикл делает одна команда <code>/ship</code>: PR, review, слежение за checks и комментариями. Ей нужны feature flags, которые сессия через курсовой gateway не загружает, поэтому у вас она не запустится. На native Windows <code>/ship</code> открывает PR, но не следит за ним.</p>
+    </section>
+
+    <section>
+      <h2>8. Ручной review и merge</h2>
+      <p>Всё зелёное — это условие для review, а не его замена. Смотрите три вещи:</p>
+      <ul>
+        <li>summary тестов против SPEC — все acceptance criteria закрыты;</li>
+        <li>правки в <code>tests/</code> — у каждой есть evidence;</li>
+        <li>scope diff против Non-goals — оплату и доставку никто «заодно» не тронул.</li>
+      </ul>
+      <pre><code>## Verification
+- AC1 qty &gt; stock -&gt; 409: test_warehouse_purchase_amount (API)
+- AC2 unauthorized -&gt; 401: test_user_authorized_for_purchase (API)
+- AC3 stock decremented once: test_purchase_decrements_stock_once (integration)
+- Risk race on last item: test_concurrent_purchase_last_item (API, 20 runs)
+
+## Not covered
+- qty = 0: decision pending in SPEC</code></pre>
+      <p>Удалите тест мысленно: какое утверждение из SPEC перестанет быть доказанным? Если никакое — тест лишний, и в PR он только шум. Merge делаете вы, и спросят тоже с вас.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Уровень теста и роль теста — разные оси.</li>
@@ -200,6 +235,13 @@ test("оператор подтверждает возврат из очеред
         <li>Политика flaky фиксируется в <code>CLAUDE.md</code>.</li>
         <li>Claude помогает проектировать и разбирать падения, но роль и стоимость проверки выбирает человек.</li>
         <li>Широкие проверки берут ценой доверия, а не количеством.</li>
+        <li>PR открывается с summary тестов; API/E2E идут в CI; smoke — роль после деплоя.</li>
+        <li>Красный CI даёт ISSUE EVIDENCE, а не команду «почини» и не rerun until green.</li>
+        <li>Flaky красный — тоже evidence; упавший API/E2E воспроизводят unit/integration-тестом.</li>
+        <li>Агент может ждать CI через <code>gh pr checks --watch</code>; merge-право нужно закрыть deny-правилом.</li>
+        <li>Зелёный CI — условие для ручного review, а не его замена.</li>
+        <li>Человек сверяет summary тестов со SPEC, evidence правок тестов и scope против Non-goals.</li>
+        <li>Если мысленно удалить тест и ни одно утверждение SPEC не теряется — тест лишний.</li>
       </ul>
     </section>
 
