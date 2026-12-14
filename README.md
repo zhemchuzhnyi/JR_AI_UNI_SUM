@@ -23,6 +23,7 @@
 - **Вебинар 13** — уровень 17, лекции 1–5: issue-to-PR workflow, intake, plan-mode investigation, Implementation Plan, PR slices и reviewable implementation path; практика issue-to-PR, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 14** — уровень 18, лекции 1–5: controlled implementation loop, debugging/root cause analysis, bug fixing с regression evidence, commit/PR packaging и diff-based verification с L1 review; отдельная практика «три diff», 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 14](src/main/webinar14/COVERAGE.md).
 - **Вебинар 15** — уровень 19, лекции 1–5: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review; практика ShelfWise pipeline, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 15](src/main/webinar15/COVERAGE.md).
+- **Вебинар 16** — уровень 20, лекция 1: verification harness и локальные сенсоры; презентация ожидается.
 
 ## Навигация
 
@@ -41,6 +42,7 @@
 - [Вебинар 13](src/main/webinar13/README.md)
 - [Вебинар 14](src/main/webinar14/README.md)
 - [Вебинар 15](src/main/webinar15/README.md)
+- [Вебинар 16](src/main/webinar16/README.md)
 
 ## Практики
 

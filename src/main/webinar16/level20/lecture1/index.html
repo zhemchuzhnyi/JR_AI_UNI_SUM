@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Verification harness: локальные сенсоры, deterministic sensors, harness против quality gate, поиск harness Claude, быстрые и дорогие датчики, code intelligence и blast radius.">
+  <title>Claude Code — 20 уровень, лекция 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Verification harness</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">20 уровень · лекция 1</div>
+    </header>
+
+    <div class="lead">
+      Refactor без harness — лотерея. Нужна приборная панель из локальных датчиков: быстрые проверки после шага, полный прогон перед PR и code intelligence до первого редактирования.
+    </div>
+
+    <section>
+      <h2>1. Refactor без harness — это лотерея</h2>
+      <p>Во время refactor внешне будто ничего не меняется — и в этом вся ловушка. Пользователь не жалуется, кнопка не появилась, а ошибка уже тихо поселилась в коде. Именно здесь интуиция подводит чаще всего.</p>
+      <p>Представьте, что вы чините электропроводку в квартире. Можно работать по принципу «потрогал провод, вроде не искрит» — вот только метод этот нравится обычно только тем, кому потом не объяснять, почему сгорела кухня. С кодом ровно та же история: переименовали метод, вынесли логику в helper, убрали дублирование — и сломали скрытый сценарий, которого не видно ни по интерфейсу, ни по diff.</p>
+      <p>Именно здесь нужен <strong>verification harness</strong>: набор локальных повторяемых проверок с обратной связью по ходу работы. Ваша приборная панель: форматирование уехало, типы не сошлись, сборка развалилась, тесты больше не зелёные, покрытие просело, а метод, который вы хотели «безопасно» переименовать, вызывается в шести местах — о двух вы не подозревали.</p>
+      <p>Важен ещё один термин — <strong>deterministic sensor</strong>: проверка, дающая на одном коде один и тот же результат. Зелёный, через минуту без изменений красный? Не датчик, а нестабильный тест. А «мне кажется, код стал чище» — вообще не датчик. Это настроение. У настроения в инженерии плохая репутация.</p>
+      <div class="callout">Речь о local verification harness — не командном «можно ли мержить», а работе по шагам: не сломал ли я что-то прямо сейчас маленьким изменением.</div>
+    </section>
+
+    <section>
+      <h2>2. Из чего состоит verification harness в проекте</h2>
+      <p>Когда слышишь слово harness, хочется представить одну большую кнопку «проверить всё». На практике всё полезнее: harness — набор разных датчиков. Одни дешёвые и быстрые, другие медленные, но важные, третьи работают до изменения кода.</p>
+      <p>В Commerce OS этот harness не выдумывается заново под каждую задачу. Он уже живёт в проекте и связан со стеком: backend на Java и Spring Boot, frontend на Next.js, тесты, сборка, линтеры, отчёты покрытия. Claude Code должен его найти и использовать, а не устраивать революцию под лозунгом «поставлю ещё три инструмента».</p>
+      <table>
+        <thead><tr><th>Датчик</th><th>Что он ловит</th><th>Когда особенно полезен</th></tr></thead>
+        <tbody>
+          <tr><td>Formatter</td><td>разъехавшийся стиль кода, лишние пробелы, хаотичное форматирование</td><td>почти после каждого редактирования</td></tr>
+          <tr><td>Linter</td><td>подозрительные конструкции, неиспользуемые переменные, сомнительные паттерны</td><td>после маленького шага и перед коммитом</td></tr>
+          <tr><td>Type-check</td><td>несовпадение типов, сломанные сигнатуры, ошибки контрактов на уровне типов</td><td>после изменения публичных методов, DTO, фронтенд-моделей</td></tr>
+          <tr><td>Build / assemble</td><td>ошибки сборки, сломанные зависимости модулей, некомпилируемый проект</td><td>перед завершением логического шага и перед PR</td></tr>
+          <tr><td>Unit tests</td><td>локальная бизнес-логика, маленькие куски поведения</td><td>после точечного refactor-изменения</td></tr>
+          <tr><td>Integration tests</td><td>взаимодействие компонентов, сервисов, репозиториев, API-слоёв</td><td>если изменение затрагивает несколько слоёв</td></tr>
+          <tr><td>Coverage report</td><td>слепые зоны, где изменение прошло без адекватных проверок</td><td>перед PR, когда нужно оценить риск</td></tr>
+          <tr><td>Static analysis</td><td>более глубокие предупреждения по качеству и надёжности</td><td>на более широком прогоне</td></tr>
+          <tr><td>Light security scan</td><td>явные опасные шаблоны, если он уже встроен в проект</td><td>перед завершением изменения</td></tr>
+          <tr><td>Code intelligence</td><td>где используется символ, кто кого вызывает, каков blast radius изменения</td><td>до первого редактирования</td></tr>
+        </tbody>
+      </table>
+      <p>Последняя строка особенно важна. Новички часто воспринимают harness как «то, что запускается после изменений», но <strong>code intelligence работает до</strong> — чтобы вы не полезли рефакторить метод, который торчит в трёх сервисах, двух тестах и одном внутреннем API, о котором забыли.</p>
+      <div class="callout">Coverage — не медаль, а термометр. При температуре 39 вы не лечите градусник. Отчёт нужен, чтобы увидеть, где вы идёте почти без страховки.</div>
+    </section>
+
+    <section>
+      <h2>3. Harness — это не quality gate</h2>
+      <p>Локальный harness и quality gate — не одно и то же. И хорошо, что разные: иначе вы гоняли бы полный CI на каждом сохранении файла и быстро возненавидели бы и AI, и клавиатуру, и саму идею работать.</p>
+      <table>
+        <thead><tr><th>Локальный harness</th><th>Quality gate</th></tr></thead>
+        <tbody>
+          <tr><td>Даёт автору быструю обратную связь во время работы</td><td>Принимает решение, можно ли изменение двигать дальше</td></tr>
+          <tr><td>Может быть частичным и точечным</td><td>Обычно обязателен и фиксирован</td></tr>
+          <tr><td>Используется до, во время и после изменения</td><td>Используется на границе merge / release</td></tr>
+          <tr><td>Помогает думать и быстро ловить поломки</td><td>Помогает не пропустить рискованное изменение</td></tr>
+          <tr><td>Настроен под повседневную скорость работы</td><td>Настроен под надёжность командного процесса</td></tr>
+        </tbody>
+      </table>
+      <p>Коротко: harness отвечает на вопрос «что мне проверить прямо сейчас, пока я меняю код?», а quality gate — «имеет ли команда право пропустить это изменение дальше?».</p>
+      <table>
+        <thead><tr><th>Момент работы</th><th>Что делает harness</th></tr></thead>
+        <tbody>
+          <tr><td>До первого редактирования</td><td>находит существующие команды, тесты, места использования, точки риска</td></tr>
+          <tr><td>После маленького шага</td><td>запускает formatter, lint, точечный тест, иногда type-check</td></tr>
+          <tr><td>Перед PR</td><td>запускает build, полный тестовый прогон, coverage и другие более дорогие датчики</td></tr>
+        </tbody>
+      </table>
+      <p>Если путать harness с quality gate, почти неизбежно уедешь в одну из двух крайностей: либо тяжёлые проверки слишком рано и часто, либо всё до конца, и потом героически выясняете, на каком из четырёх refactor-шагов развалилась сборка.</p>
+    </section>
+
+    <section>
+      <h2>4. Claude находит harness, а не придумывает</h2>
+      <p>Самая дорогая ошибка в AI-assisted разработке выглядит невинно. Вы просите: «Посмотри, как лучше проверять этот код». А Claude философствует: добавим линтер, поменяем плагины, заведём другой formatter, а лучше перестроим весь toolchain, потому что «современнее». Звучит бодро, для задачи вредно.</p>
+      <p>В проекте должен быть один источник правды о локальных проверках. В курсовом контексте эту роль обычно играет <code>CLAUDE.md</code>: команда фиксирует, какие команды запускать, что считать быстрым набором, что — полным.</p>
+      <pre><code># Локальный verification harness
+- format: `./gradlew spotlessApply`
+- lint: `./gradlew check -x test`
+- build: `./gradlew assemble`
+- tests-fast: `./gradlew test --tests '*OrdersUnitTest'`
+- tests-full: `./gradlew test`
+- coverage: `./gradlew jacocoTestReport`
+- frontend-lint: `npm run lint --workspace web`
+- frontend-typecheck: `npm run typecheck --workspace web`
+Use existing scripts and patterns. Do not introduce a new toolchain.</code></pre>
+      <p>Эта запись переводит расплывчатое «проверь как-нибудь» в инженерный контракт: вот что здесь считается harness. Нужных строк в <code>CLAUDE.md</code> нет? Claude идёт по <code>build.gradle</code>, <code>package.json</code>, README, скриптам и возвращает найденную карту с пометками неопределённости. Но не фантазирует.</p>
+      <pre><code>Перед изменением в OrderService:
+1) найди локальный verification harness в CLAUDE.md, Gradle и package.json;
+2) раздели проверки на быстрые и полные;
+3) предложи минимальный набор sensors для этого шага;
+4) не добавляй новый toolchain;
+5) после выполнения покажи, что реально запускалось.</code></pre>
+      <p>Полезная привычка: сначала просить Claude обнаружить существующие правила проекта, а уже потом применять. Особенно в больших репозиториях, где «очевидная» команда <code>./gradlew test</code> слишком тяжела для каждого шага, а точечный прогон уже зашит в проект.</p>
+    </section>
+
+    <section>
+      <h2>5. Быстрые и дорогие датчики: что когда запускать</h2>
+      <p>Если запускать полный набор после каждого редактирования, рабочий процесс быстро начинает напоминать наказание за прошлые грехи. Если до самого конца не запускать почти ничего, вы получаете классический жанр «у меня же локально всё работало». Поэтому harness полезно делить по стоимости запуска.</p>
+      <ul>
+        <li><strong>Дешёвые:</strong> formatter, лёгкий lint, фронтендный type-check на небольшом участке, быстрый unit test — для каждого шага.</li>
+        <li><strong>Средние:</strong> точечный integration test, локальная сборка модуля, выборочный прогон по пакету.</li>
+        <li><strong>Дорогие:</strong> полный test, отчёт покрытия, широкий статический анализ — ближе к концу этапа.</li>
+      </ul>
+      <pre><code>./gradlew spotlessApply                       # быстрый дешёвый sensor
+./gradlew test --tests '*OrdersUnitTest'      # проверка после маленького шага
+npm run typecheck --workspace web             # быстрый контроль фронтенда
+./gradlew assemble                            # локальная проверка сборки
+./gradlew test                                # полный прогон перед PR</code></pre>
+      <div class="callout">Маленькое изменение — маленькая проверка. Перед «готово» нельзя ограничиться автоформатированием: получится очень стильная, очень аккуратно выровненная поломка.</div>
+      <p>Хорошо работает правило: автоматизируйте дешёвое, не автоматизируйте тяжёлое без причины. Хук в Workflow Kit, прогоняющий форматирование после редактирования, — отличный дешёвый датчик. А полный backend-набор после каждого Edit хорош только для тех, кто очень любит ждать.</p>
+      <p>Если подключаете tester-agent или reviewer-agent, их тоже держите в рамках harness. Tester-agent не выдумывает экзотические команды. Reviewer-agent не пишет «проверка не проводилась», если проект требует после локального шага быстрый unit suite.</p>
+    </section>
+
+    <section>
+      <h2>6. Code intelligence: blast radius заранее</h2>
+      <p>Есть коварный тип refactor-ошибок: код меняется красиво, форматирование идеальное, unit tests зелёные — а проблема сидит там, где метод или тип используется косвенно. Вот тут и выходит <strong>code intelligence</strong>: поиск ссылок, иерархия вызовов, навигация по символам, диагностика языкового сервера.</p>
+      <p>Допустим, в Commerce OS вы хотите привести в порядок <code>OrderService.finalizeOrder</code>. Наивный путь — открыть файл и «аккуратно» выносить логику. Более зрелый — сначала попросить Claude вернуть карту влияния:</p>
+      <pre><code>Перед изменением `finalizeOrder` найди:
+- где объявлен метод;
+- кто его вызывает;
+- какие тесты покрывают этот путь;
+- какие публичные контракты от него зависят;
+- какие файлы точно не стоит трогать в этом шаге.
+Верни только подтверждённые ссылки на файлы и символы.</code></pre>
+      <p>Это ценный датчик <strong>до</strong> изменения. Он не говорит «код правильный» и не заменяет тесты, но резко снижает шанс, что вы полезете делать extract helper в методе, связанном ещё и с внешним API, о котором забыли. Нет полноценного code intelligence — не беда: поиск по проекту, <code>grep</code>, навигация IDE, find usages.</p>
+      <p>Code intelligence уменьшает <strong>blast radius</strong> — область возможного поражения, а это напрямую влияет на размер diff. Когда вы заранее знаете, что затронуты один сервис и один набор unit-тестов, вы не трогаете «заодно» соседние модули.</p>
+    </section>
+
+    <section>
+      <h2>7. Сценарий в Commerce OS перед refactor-шагом</h2>
+      <p>Соберём всё вместе на коротком, но реалистичном сценарии. Вы хотите слегка почистить логику в <code>OrderService.finalizeOrder</code>: вынести блок валидации в private helper, не меняя внешний контракт метода. Не фича, не bugfix, не миграция — тот самый тип безопасного структурного изменения.</p>
+      <p>Сначала Claude читает <code>CLAUDE.md</code> и карту harness, через code intelligence смотрит usages и связанные тесты, вы вместе выбираете маленький шаг — а не «refactor всего OrderService, пока душа просит». Дальше код: точечная проверка, чтение diff, ближе к завершению более широкий прогон:</p>
+      <pre><code>Task spec на маленький refactor
+  → прочитать CLAUDE.md и найти harness
+  → code intelligence: usages и call chain
+  → выбрать минимальный набор checks
+  → сделать одно маленькое изменение
+  → запустить targeted sensor
+  → прочитать diff
+  → перед PR запустить более широкий прогон</code></pre>
+      <p>Именно так harness перестаёт быть абстрактной «идеей про проверки» и становится нормальным рабочим процессом. В инженерии чаще побеждает не тот, кто больше надеется на интуицию, а тот, кто заранее расставил датчики и теперь спокойно работает, а не гадает, где в проекте уже тлеет следующая проблема.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Refactor без harness — лотерея: внешне ничего не меняется, а скрытый сценарий ломается.</li>
+        <li>Verification harness — набор локальных повторяемых проверок с обратной связью.</li>
+        <li>Deterministic sensor даёт один и тот же результат на одном коде.</li>
+        <li>Harness — не quality gate: первый помогает во время работы, второй решает, можно ли двигать изменение дальше.</li>
+        <li>Harness работает до, во время и после изменения.</li>
+        <li>Claude должен найти существующий harness в <code>CLAUDE.md</code>, build-файлах и скриптах, а не придумывать новый toolchain.</li>
+        <li>В <code>CLAUDE.md</code> фиксируют команды harness и запрет добавлять новый toolchain.</li>
+        <li>Code intelligence и поиск usages — датчик до первого редактирования.</li>
+        <li>Маленькое изменение — маленькая проверка; полный прогон — перед PR.</li>
+        <li>Дешёвые sensors запускаются часто, дорогие — ближе к завершению.</li>
+        <li>Coverage — термометр, а не медаль и не цель.</li>
+        <li>Tester-agent и reviewer-agent тоже работают в рамках существующего harness.</li>
+        <li>Code intelligence уменьшает blast radius и размер diff.</li>
+        <li>Хороший refactor-шаг: harness найден → usages изучены → минимальные checks → изменение → targeted sensor → diff → широкий прогон.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> собрать карту локального verification harness и план минимальных датчиков для безопасного refactor-шага, не меняя production-код.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте минимальный scratch-проект: файл <code>finalize-order.mjs</code> с функцией <code>finalizeOrder(order)</code>, простой тест и <code>package.json</code> со скриптами <code>test</code>, <code>lint</code> (или их аналогами). Зафиксируйте baseline. Не используйте рабочий проект.</li>
+        <li>Создайте <code>HARNESS_MAP.md</code>: перечислите formatter, linter, type-check/build, unit, integration, coverage, static analysis, security scan и code intelligence. Для каждого укажите команду (или пометку «нет в проекте»), стоимость (fast / medium / expensive), что ловит и когда запускается.</li>
+        <li>Выполните code intelligence <strong>до</strong> изменения: найдите объявление <code>finalizeOrder</code>, вызовы, тесты, публичные контракты и файлы, которые нельзя трогать. Используйте поиск по проекту или Claude с запросом только на подтверждённые ссылки.</li>
+        <li>Опишите будущий маленький refactor — например, вынести валидацию в private helper без изменения контракта. Выберите минимальный набор checks: один дешёвый sensor после шага, один средний/широкий перед PR. Запишите, почему остальные не нужны сейчас.</li>
+        <li>Запросите у Claude план по harness по шаблону из лекции: найти <code>CLAUDE.md</code>/скрипты, разделить fast/full, предложить минимальные sensors, не добавлять новый toolchain, показать, что реально запускалось. Если Claude Code недоступен, выполните шаг вручную.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или Node недоступны:</strong> карта harness и план составляются вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>HARNESS_MAP.md</code> есть все основные датчики и их стоимость.</li>
+        <li>Команды взяты из существующего проекта/скриптов, а не выдуманы.</li>
+        <li>Code intelligence выполнен до изменения и содержит подтверждённые ссылки.</li>
+        <li>Выбран минимальный набор checks под шаг, а не полный CI после каждого редактирования.</li>
+        <li>Полный прогон запланирован перед PR, а не на каждом шаге.</li>
+        <li>Coverage указан как датчик слепых зон, а не как цель.</li>
+        <li>В запросе к Claude есть запрет добавлять новый toolchain и требование показать реально запущенные команды.</li>
+        <li>Production-код не изменён; нет реальных секретов и рабочих данных.</li>
+        <li>Если Claude Code или Node недоступны, карта harness и план составлены вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>20 уровень · лекция 1. Найдите harness, выберите датчик под шаг и не придумывайте новый toolchain. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level20.lecture01?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
