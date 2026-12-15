@@ -194,6 +194,26 @@ Purpose: protect a local refactor in OrderService.finalizeOrder.</code></pre>
     </section>
 
     <section>
+      <h2>8. Golden master сохраняет и странности</h2>
+      <p>Первый прогон characterization может зафиксировать значение, которое выглядит неправильным: например, <code>feeCents: 12900</code>, хотя product owner ожидал <code>11900</code>. <strong>Golden master</strong> умеет сохранить текущее behavior, но не добавляет в assertion бизнес-смысл.</p>
+      <table>
+        <thead><tr><th>Что известно</th><th>Решение</th></tr></thead>
+        <tbody>
+          <tr><td>значение подтверждено как contract</td><td>сохранить в characterization</td></tr>
+          <tr><td>значение выглядит подозрительно</td><td>пометить uncertainty, не исправлять здесь</td></tr>
+          <tr><td>есть подтверждённый defect</td><td>отдельный bugfix + regression test</td></tr>
+          <tr><td>output нестабилен</td><td>сначала стабилизировать observation</td></tr>
+        </tbody>
+      </table>
+      <pre><code>Предложи не больше двух characterization-тестов
+для текущего output.
+Production-код не редактируй.
+Не считай зафиксированное behavior правильным.
+Явно пометь нестабильные поля и подозрительные значения.</code></pre>
+      <div class="callout">Characterization делает behavior invariant для refactor, а не сертификатом правильности. Найденный defect получает собственную задачу.</div>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>«Есть тесты — рефакторить безопасно» часто врёт: общие тесты могут не видеть узкую ветку.</li>
@@ -214,6 +234,10 @@ Purpose: protect a local refactor in OrderService.finalizeOrder.</code></pre>
         <li>Найденный баг выносится отдельно со своим regression test.</li>
         <li>Приём работает для одного метода/узкого flow, а не для большого модуля с интеграциями.</li>
         <li>Большой refactor требует более глубокой safety net или сужения задачи.</li>
+        <li>Golden master сохраняет текущее поведение, но не доказывает его правильность.</li>
+        <li>Подозрительное значение вроде feeCents: 12900 помечают uncertainty, а не исправляют внутри refactor.</li>
+        <li>Подтверждённый defect получает отдельный bugfix + regression test.</li>
+        <li>Нестабильный output сначала стабилизируют, потом фиксируют characterization.</li>
       </ul>
     </section>
 

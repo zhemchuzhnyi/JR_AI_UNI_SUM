@@ -138,6 +138,7 @@
 - frontend-typecheck: `npm run typecheck --workspace web`
 Use existing scripts and patterns. Do not introduce a new toolchain.</code></pre>
       <p>Эта запись переводит расплывчатое «проверь как-нибудь» в инженерный контракт: вот что здесь считается harness. Нужных строк в <code>CLAUDE.md</code> нет? Claude идёт по <code>build.gradle</code>, <code>package.json</code>, README, скриптам и возвращает найденную карту с пометками неопределённости. Но не фантазирует.</p>
+      <p>Найденную карту записывают один раз: fast и targeted команды — строкой в <code>CLAUDE.md</code>, полный набор — в проектный skill <code>.claude/skills/verify/SKILL.md</code>. Такой skill Claude по встроенной инструкции прогоняет перед своими коммитами. Встроенный <code>/verify</code> так не работает — нужен именно проектный skill.</p>
       <pre><code>Перед изменением в OrderService:
 1) найди локальный verification harness в CLAUDE.md, Gradle и package.json;
 2) раздели проверки на быстрые и полные;
@@ -178,6 +179,7 @@ npm run typecheck --workspace web             # быстрый контроль 
 Верни только подтверждённые ссылки на файлы и символы.</code></pre>
       <p>Это ценный датчик <strong>до</strong> изменения. Он не говорит «код правильный» и не заменяет тесты, но резко снижает шанс, что вы полезете делать extract helper в методе, связанном ещё и с внешним API, о котором забыли. Нет полноценного code intelligence — не беда: поиск по проекту, <code>grep</code>, навигация IDE, find usages.</p>
       <p>Code intelligence уменьшает <strong>blast radius</strong> — область возможного поражения, а это напрямую влияет на размер diff. Когда вы заранее знаете, что затронуты один сервис и один набор unit-тестов, вы не трогаете «заодно» соседние модули.</p>
+      <p>Сплошные линии карты подтверждены индексом, а пунктир остаётся <strong>uncertainty</strong>: reflection, runtime registration и plugins могут не попасть в symbol search. В Claude Code такой индекс дают code intelligence plugins, например <code>typescript-lsp</code> (сам language server ставится отдельно): с ними Claude находит references через language server, а type errors видит сразу после Edit, а не только на <code>npm run typecheck</code>.</p>
     </section>
 
     <section>
@@ -193,6 +195,42 @@ npm run typecheck --workspace web             # быстрый контроль 
   → прочитать diff
   → перед PR запустить более широкий прогон</code></pre>
       <p>Именно так harness перестаёт быть абстрактной «идеей про проверки» и становится нормальным рабочим процессом. В инженерии чаще побеждает не тот, кто больше надеется на интуицию, а тот, кто заранее расставил датчики и теперь спокойно работает, а не гадает, где в проекте уже тлеет следующая проблема.</p>
+    </section>
+
+    <section>
+      <h2>8. Baseline, claim limits sensors и inspect</h2>
+      <p>«Tests green» ещё не значит «refactor safe». Пример из презентации: после извлечения helper Claude заодно нормализовал внутренний <code>Money</code> из объекта в число. Targeted tests возвращают <code>12 passed</code>, а <code>npm run typecheck</code> — ошибку:</p>
+      <pre><code>$ npm test -- delivery-quote
+12 passed
+
+$ npm run typecheck
+checkout-preview.ts:41:18 - error TS2339:
+Property 'amountCents' does not exist on type 'number'.</code></pre>
+      <p>Оба сигнала правдивы. Тесты подтвердили один сценарий поведения, type-check обнаружил нарушение публичного контракта. Ошибка начинается, когда первый вывод расширяют до «change safe».</p>
+      <p>Каждый sensor разрешает только ограниченное утверждение и имеет слепую зону:</p>
+      <table>
+        <thead><tr><th>Sensor</th><th>Что разрешает утверждать</th><th>Чего не доказывает</th></tr></thead>
+        <tbody>
+          <tr><td>lint / static analysis</td><td>настроенные правила не нарушены</td><td>бизнес-поведение корректно</td></tr>
+          <tr><td>type-check</td><td>checked type contracts согласованы</td><td>runtime data валидны</td></tr>
+          <tr><td>tests</td><td>выбранные scenarios прошли assertions</td><td>остальные scenarios безопасны</td></tr>
+          <tr><td>build</td><td>нужный artifact собирается</td><td>artifact работает правильно</td></tr>
+          <tr><td>coverage</td><td>строки и ветки исполнялись</td><td>assertions достаточно сильные</td></tr>
+          <tr><td>code intelligence</td><td>index видит references и связи</td><td>dynamic usage найден полностью</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Ценность sensor определяется границей его утверждения, а не цветом. Пять зелёных outputs не компенсируют один красный на затронутой границе.</div>
+      <p><strong>Baseline до первой правки</strong> отделяет новый failure от старого шума. Если часть проверок падала ещё до Edit, after-output не показывает, что именно сломал текущий diff. Pre-existing failures записывают отдельно, после шага сравнивают delta, а не весь старый шум. Нет baseline — verdict <code>INCONCLUSIVE</code>, а не <code>safe</code>.</p>
+      <table>
+        <thead><tr><th>Check</th><th>Before</th><th>After step 1</th></tr></thead>
+        <tbody>
+          <tr><td>lint</td><td>PASS</td><td>PASS</td></tr>
+          <tr><td>typecheck</td><td>PASS</td><td>FAIL TS2339 — new</td></tr>
+          <tr><td>tests</td><td>12 passed</td><td>12 passed</td></tr>
+          <tr><td>build</td><td>PASS</td><td>not run — no claim</td></tr>
+        </tbody>
+      </table>
+      <p>Если tests зелёные, а typecheck красный, не продолжайте <code>continue</code> поверх неизвестного diff и не делайте <code>rollback</code> вслепую. Выберите <strong>inspect</strong>: найти, почему structural step изменил public type; <code>rollback</code> допустим, если scope уже потерян. Отсутствующий signal не становится зелёным.</p>
     </section>
 
     <section>
@@ -212,6 +250,12 @@ npm run typecheck --workspace web             # быстрый контроль 
         <li>Tester-agent и reviewer-agent тоже работают в рамках существующего harness.</li>
         <li>Code intelligence уменьшает blast radius и размер diff.</li>
         <li>Хороший refactor-шаг: harness найден → usages изучены → минимальные checks → изменение → targeted sensor → diff → широкий прогон.</li>
+        <li>Найденную карту harness фиксируют в <code>CLAUDE.md</code> и проектном skill <code>.claude/skills/verify/SKILL.md</code>; встроенный <code>/verify</code> так не работает.</li>
+        <li>Impact map подтверждает symbol/callers/type consumers/tests и отдельно фиксирует uncertainty: reflection, plugins, dynamic usage.</li>
+        <li>Tests green не означает refactor safe: type-check может поймать нарушение public contract.</li>
+        <li>Каждый sensor имеет claim limit и слепую зону; пять зелёных не компенсируют один красный на границе.</li>
+        <li>Baseline снимают до первой правки; pre-existing failures отделяют; нет baseline → <code>INCONCLUSIVE</code>.</li>
+        <li>При tests PASS и typecheck FAIL правильный ход — <code>inspect</code>, а не <code>continue</code> или слепой <code>rollback</code>.</li>
       </ul>
     </section>
 

@@ -227,6 +227,33 @@ BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED или INCONCLUSIVE.
     </section>
 
     <section>
+      <h2>8. Hooks, checkpoint и broader checks</h2>
+      <p>Safe loop не обязан держаться на одном лишь старании. Часть датчиков можно повесить на hooks:</p>
+      <ul>
+        <li><code>PostToolUse</code> с matcher <code>Edit|Write</code> запускает formatter и lint после каждой правки — без напоминаний в промпте;</li>
+        <li><code>Stop</code> hook с командой вроде <code>npm run typecheck 1&gt;&amp;2 || exit 2</code> не даёт Claude закончить ход, пока type-check красный.</li>
+      </ul>
+      <p>При этом полный suite может быть слишком медленным для каждого Edit. Baseline может содержать known failures. До решения допустим временный обратимый checkpoint. Принятый semantic step становится отдельным commit. После последнего шага запускается broader relevant checks — не только targeted sensor.</p>
+      <div class="callout">Запрос к Claude заканчивается evidence, а не победным текстом: команды, их outputs и короткое summary diff. Победный prose Claude не входит в evidence.</div>
+    </section>
+
+    <section>
+      <h2>9. Green checks не принимают diff</h2>
+      <p>Три результата показывают, почему одинаковый green не ведёт к одинаковому решению:</p>
+      <table>
+        <thead><tr><th>Кейс</th><th>Что видно</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>A</td><td>tests PASS, typecheck PASS, 2 files changed; helper извлечён, public type не тронут</td><td>commit</td></tr>
+          <tr><td>B</td><td>tests PASS, typecheck PASS, 9 files changed; DTO renamed и соседний модуль отформатирован</td><td>reject</td></tr>
+          <tr><td>C</td><td>tests PASS, typecheck not run; отсутствующий signal выдан за зелёный</td><td>INCONCLUSIVE</td></tr>
+        </tbody>
+      </table>
+      <p>Каждая строка A объяснима за один проход: логика нормализации переехала в helper без изменений, сигнатура <code>quote()</code> не тронута. В B checks зелёные, но scope расползся — вернуть лишнее дешевле, чем объяснять девять файлов на review. В C отсутствующий signal не становится зелёным: claim о public type пока не подтверждён.</p>
+      <div class="callout">Checks обнаруживают классы ошибок. Конкретный diff принимает человек. Если изменён public symbol, assertion подогнан под result или diff нельзя объяснить за один проход, шаг останавливается.</div>
+      <p>Rollback при потерянном scope допустим; <code>continue</code> поверх неизвестного diff — нет.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Refactor без цикла расползается: «сделай красиво» превращается в переименование полпроекта.</li>
@@ -247,6 +274,11 @@ BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED или INCONCLUSIVE.
         <li>Один шаг — один commit; сообщение коммита отвечает, что изменили и почему безопасно.</li>
         <li>Не чинить поверх непонятного состояния: сначала diff, потом откат/checkpoint и заново.</li>
         <li>После commit шаг заканчивается; следующий начинается с нового маленького плана.</li>
+        <li>PostToolUse hook на Edit|Write запускает formatter/lint; Stop hook не даёт закончить ход с красным typecheck.</li>
+        <li>Полный suite может быть слишком медленным для каждого Edit; после последнего шага запускаются broader relevant checks.</li>
+        <li>Запрос к Claude просит команды, outputs и summary diff; победный текст не входит в evidence.</li>
+        <li>Green checks не принимают diff: A commit, B reject из-за scope, C INCONCLUSIVE без typecheck.</li>
+        <li>Checks ловят классы ошибок, конкретный diff принимает человек.</li>
       </ul>
     </section>
 

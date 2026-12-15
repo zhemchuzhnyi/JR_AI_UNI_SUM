@@ -238,6 +238,43 @@ payload `OrderFinalizedEvent`
     </section>
 
     <section>
+      <h2>7. Evidence вместо слова safe</h2>
+      <p>Финальная карточка не обещает безопасность вообще. Она называет structural goal, сохранённое behavior и границу того, что текущий harness не доказал.</p>
+      <pre><code>STRUCTURAL GOAL
+isolate carrier response normalization
+
+PRESERVED BEHAVIOR
+feeCents, etaDays, warningCode, public DeliveryQuote
+
+NOT PROVEN
+dynamic plugin consumer; production carrier behavior
+
+EVIDENCE
+baseline: lint/typecheck/tests/build green
+after: lint/typecheck/tests/build green
+diff: 2 production files + 1 test file
+map: carrier SDK shape ends at adapter
+
+DECISION
+ready for review within the stated claim</code></pre>
+      <p>Критерии приёмки полезно читать вместе с <strong>claim limit</strong> — что именно доказывает evidence:</p>
+      <table>
+        <thead><tr><th>Criterion</th><th>Evidence</th><th>Claim limit</th></tr></thead>
+        <tbody>
+          <tr><td>behavior preserved</td><td>2 characterization-теста + relevant tests</td><td>только зафиксированные сценарии</td></tr>
+          <tr><td>public type preserved</td><td>type-check + diff public symbols</td><td>только checked consumers</td></tr>
+          <tr><td>artifact still builds</td><td><code>npm run build</code></td><td>не runtime correctness</td></tr>
+          <tr><td>structural payoff</td><td>import map before/after</td><td>одна boundary, не идеальная architecture</td></tr>
+          <tr><td>scope controlled</td><td>file list + readable diff</td><td>не исключает hidden use</td></tr>
+          <tr><td>rollback cheap</td><td>one semantic commit</td><td>не откатывает внешние side effects</td></tr>
+        </tbody>
+      </table>
+      <p>Высокий coverage остаётся указателем непройденных областей, а не числовым доказательством качества tests. Reviewer не должен угадывать structural payoff по форме diff.</p>
+      <p>Если архитектурный шаг вводит adapter, статическое evidence — import direction, references, type-check и build; поведенческое — characterization и relevant integration checks. Интерфейс появляется только там, где делает реальную seam яснее. Например, carrier SDK shape заканчивается на adapter, а публичный <code>DeliveryQuote</code> и наблюдаемое поведение остаются прежними.</p>
+      <div class="callout">Verdicts: <code>BEHAVIOR_PRESERVED</code>, <code>BEHAVIOR_CHANGED</code>, <code>INCONCLUSIVE</code>. Отсутствующий signal — это <code>INCONCLUSIVE</code>, а не зелёный. <code>safe</code> — ограниченное утверждение, прослеживаемое от goal через diff к evidence.</div>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Архитектурный refactor — всё ещё refactor: внутреннюю структуру меняем, наблюдаемое поведение не трогаем.</li>
@@ -256,6 +293,12 @@ payload `OrderFinalizedEvent`
         <li>Понятный refactor PR держится вокруг одной идеи и ограниченного набора файлов.</li>
         <li>Секция «что не менялось» успокаивает reviewer быстрее всего.</li>
         <li>Хороший архитектурный refactor — спокойное, точное и обратимое улучшение, а не «перерождение архитектуры».</li>
+        <li>Финальная карточка evidence содержит structural goal, preserved behavior, not proven, evidence и decision.</li>
+        <li>Критерии приёмки читают вместе с claim limit: evidence доказывает только заявленную границу.</li>
+        <li>Coverage — указатель непройденных областей, а не доказательство качества tests.</li>
+        <li>Для adapter: static evidence — import direction/references/type-check/build; behavioral — characterization и integration checks.</li>
+        <li>Verdicts: BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED, INCONCLUSIVE; отсутствующий signal — не зелёный.</li>
+        <li>Safe — ограниченное утверждение, прослеживаемое от goal через diff к evidence.</li>
       </ul>
     </section>
 

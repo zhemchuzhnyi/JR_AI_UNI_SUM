@@ -15,6 +15,7 @@
 Дополнительно:
 
 - [Практика вебинара — DeliveryQuoteService: safe refactoring](practice/index.html)
+- [Аудит покрытия презентации](COVERAGE.md)
 
 ## Статус
 
@@ -22,4 +23,4 @@
 - Добавлены лекции 1–5 уровня 20: verification harness/сенсоры, behavior preservation, lightweight characterization, safe incremental loop и архитектурный refactoring с приёмкой PR.
 - Добавлена ссылка на презентацию вебинара 16.
 - Добавлена отдельная практика вебинара: static checks и безопасный refactoring DeliveryQuoteService.
-- Синхронизация, `COVERAGE.md` и контрольные вопросы будут добавлены отдельно.
+- Добавлен `COVERAGE.md`; презентация вебинара 16 синхронизирована с лекциями и практикой.

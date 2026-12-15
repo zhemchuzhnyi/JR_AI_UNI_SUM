@@ -209,6 +209,47 @@ Reviewer.md из Workflow Kit может вернуть краткий итог 
 
 Если reviewer открывает PR и за один проход понимает: business service больше не знает о Kafka напрямую, REST не изменился, event не изменился, тесты зелёные, откат дешёвый — значит, вы сделали ровно то, чему посвящена лекция. Не эффектное «перерождение архитектуры», а спокойное, точное и обратимое улучшение системы.
 
+## 7. Evidence вместо слова safe
+
+Финальная карточка не обещает безопасность вообще. Она называет structural goal, сохранённое behavior и границу того, что текущий harness не доказал.
+
+```text
+STRUCTURAL GOAL
+isolate carrier response normalization
+
+PRESERVED BEHAVIOR
+feeCents, etaDays, warningCode, public DeliveryQuote
+
+NOT PROVEN
+dynamic plugin consumer; production carrier behavior
+
+EVIDENCE
+baseline: lint/typecheck/tests/build green
+after: lint/typecheck/tests/build green
+diff: 2 production files + 1 test file
+map: carrier SDK shape ends at adapter
+
+DECISION
+ready for review within the stated claim
+```
+
+Критерии приёмки полезно читать вместе с **claim limit** — что именно доказывает evidence:
+
+| Criterion | Evidence | Claim limit |
+|---|---|---|
+| behavior preserved | 2 characterization-теста + relevant tests | только зафиксированные сценарии |
+| public type preserved | type-check + diff public symbols | только checked consumers |
+| artifact still builds | `npm run build` | не runtime correctness |
+| structural payoff | import map before/after | одна boundary, не идеальная architecture |
+| scope controlled | file list + readable diff | не исключает hidden use |
+| rollback cheap | one semantic commit | не откатывает внешние side effects |
+
+Высокий coverage остаётся указателем непройденных областей, а не числовым доказательством качества tests. Reviewer не должен угадывать structural payoff по форме diff.
+
+Если архитектурный шаг вводит adapter, статическое evidence — import direction, references, type-check и build; поведенческое — characterization и relevant integration checks. Интерфейс появляется только там, где делает реальную seam яснее. Например, carrier SDK shape заканчивается на adapter, а публичный `DeliveryQuote` и наблюдаемое поведение остаются прежними.
+
+Verdicts reviewer-agent: `BEHAVIOR_PRESERVED`, `BEHAVIOR_CHANGED`, `INCONCLUSIVE`. Отсутствующий signal — это `INCONCLUSIVE`, а не зелёный. `safe` — не свойство ответа Claude, а ограниченное утверждение, которое можно проследить от structural goal через diff к evidence.
+
 ## Что запомнить
 
 - Архитектурный refactor — всё ещё refactor: внутреннюю структуру меняем, наблюдаемое поведение не трогаем.
@@ -227,6 +268,12 @@ Reviewer.md из Workflow Kit может вернуть краткий итог 
 - Понятный refactor PR держится вокруг одной идеи и ограниченного набора файлов.
 - Секция «что не менялось» успокаивает reviewer быстрее всего.
 - Хороший архитектурный refactor — спокойное, точное и обратимое улучшение, а не «перерождение архитектуры».
+- Финальная карточка evidence содержит structural goal, preserved behavior, not proven, evidence и decision.
+- Критерии приёмки читают вместе с claim limit: evidence доказывает только заявленную границу.
+- Coverage — указатель непройденных областей, а не доказательство качества tests.
+- Для adapter: static evidence — import direction/references/type-check/build; behavioral — characterization и integration checks.
+- Verdicts: BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED, INCONCLUSIVE; отсутствующий signal — не зелёный.
+- Safe — ограниченное утверждение, прослеживаемое от goal через diff к evidence.
 
 ## Практика (15–25 минут)
 

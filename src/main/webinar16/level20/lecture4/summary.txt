@@ -205,6 +205,31 @@ BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED или INCONCLUSIVE.
 
 В таком ритме refactor перестаёт быть просьбой «сделай красиво» и становится обычной инженерной работой. Claude помогает быстрее двигать маленькие понятные куски. Harness даёт сигнал, когда шаг сломался. Diff показывает, что реально произошло. Git хранит историю, которую не стыдно читать. А вы остаётесь не зрителем AI-шоу, а человеком, который всё ещё понимает, что именно меняется в проекте и почему.
 
+## 8. Hooks, checkpoint и broader checks
+
+Safe loop не обязан держаться на одном лишь старании. Часть датчиков можно повесить на hooks:
+
+- `PostToolUse` с matcher `Edit|Write` запускает formatter и lint после каждой правки — без напоминаний в промпте;
+- `Stop` hook с командой вроде `npm run typecheck 1>&2 || exit 2` не даёт Claude закончить ход, пока type-check красный.
+
+При этом полный suite может быть слишком медленным для каждого Edit. Baseline может содержать known failures. До решения допустим временный обратимый checkpoint. Принятый semantic step становится отдельным commit. После последнего шага запускается broader relevant checks — не только targeted sensor.
+
+Запрос к Claude тоже должен заканчиваться evidence, а не победным текстом: попросите вернуть команды, их outputs и короткое summary diff. После ответа вы читаете terminal output и diff, а ключевую команду запускаете в своём окружении. Победный prose Claude не входит в evidence.
+
+## 9. Green checks не принимают diff
+
+Три результата показывают, почему одинаковый green не ведёт к одинаковому решению:
+
+| Кейс | Что видно | Verdict |
+|---|---|---|
+| A | tests PASS, typecheck PASS, 2 files changed; helper извлечён, public type не тронут | commit |
+| B | tests PASS, typecheck PASS, 9 files changed; DTO renamed и соседний модуль отформатирован | reject |
+| C | tests PASS, typecheck not run; отсутствующий signal выдан за зелёный | INCONCLUSIVE |
+
+Каждая строка A объяснима за один проход: логика нормализации переехала в helper без изменений, сигнатура `quote()` не тронута. В B checks зелёные, но scope расползся — вернуть лишнее дешевле, чем объяснять девять файлов на review. В C отсутствующий signal не становится зелёным: claim о public type пока не подтверждён.
+
+Checks обнаруживают классы ошибок. **Конкретный diff принимает человек.** Если изменён public symbol, assertion подогнан под result или diff нельзя объяснить за один проход, шаг останавливается. Rollback при потерянном scope допустим; `continue` поверх неизвестного diff — нет.
+
 ## Что запомнить
 
 - Refactor без цикла расползается: «сделай красиво» превращается в переименование полпроекта.
@@ -225,6 +250,11 @@ BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED или INCONCLUSIVE.
 - Один шаг — один commit; сообщение коммита отвечает, что изменили и почему безопасно.
 - Не чинить поверх непонятного состояния: сначала diff, потом откат/checkpoint и заново.
 - После commit шаг заканчивается; следующий начинается с нового маленького плана.
+- PostToolUse hook на Edit|Write запускает formatter/lint; Stop hook не даёт закончить ход с красным typecheck.
+- Полный suite может быть слишком медленным для каждого Edit; после последнего шага запускаются broader relevant checks.
+- Запрос к Claude просит команды, outputs и summary diff; победный текст не входит в evidence.
+- Green checks не принимают diff: A commit, B reject из-за scope, C INCONCLUSIVE без typecheck.
+- Checks ловят классы ошибок, конкретный diff принимает человек.
 
 ## Практика (15–25 минут)
 

@@ -84,6 +84,8 @@ Use existing scripts and patterns. Do not introduce a new toolchain.
 
 Эта запись переводит расплывчатое «проверь как-нибудь» в инженерный контракт: вот что здесь считается harness. Нужных строк в `CLAUDE.md` нет? Claude идёт по `build.gradle`, `package.json`, README, скриптам и возвращает найденную карту с пометками неопределённости. Но не фантазирует.
 
+Найденную карту записывают один раз: fast и targeted команды — строкой в `CLAUDE.md`, полный набор — в проектный skill `.claude/skills/verify/SKILL.md`. Такой skill Claude по встроенной инструкции прогоняет перед своими коммитами. Встроенный `/verify` так не работает — нужен именно проектный skill.
+
 Хороший запрос к Claude:
 
 ```text
@@ -141,6 +143,8 @@ npm run typecheck --workspace web             # быстрый контроль 
 
 Code intelligence уменьшает **blast radius** — область возможного поражения, а это напрямую влияет на размер diff. Когда вы заранее знаете, что затронуты один сервис и один набор unit-тестов, вы не трогаете «заодно» соседние модули. А маленький diff — лучший друг разработчика, ревьюера и будущего вас, который через два дня попытается понять, что тут произошло.
 
+Сплошные линии карты подтверждены индексом, а пунктир остаётся **uncertainty**: reflection, runtime registration и plugins могут не попасть в symbol search. В Claude Code такой индекс дают code intelligence plugins, например `typescript-lsp` (сам language server ставится отдельно): с ними Claude находит references через language server, а type errors видит сразу после Edit, а не только на `npm run typecheck`.
+
 ## 7. Сценарий в Commerce OS перед refactor-шагом
 
 Соберём всё вместе на коротком, но реалистичном сценарии. Вы хотите слегка почистить логику в `OrderService.finalizeOrder`: вынести блок валидации в private helper, не меняя внешний контракт метода. Не фича, не bugfix, не миграция — тот самый тип безопасного структурного изменения, ради которого нужен сегодняшний инструментарий.
@@ -160,6 +164,45 @@ Task spec на маленький refactor
 
 Именно так harness перестаёт быть абстрактной «идеей про проверки» и становится нормальным рабочим процессом. В инженерии чаще побеждает не тот, кто больше надеется на интуицию, а тот, кто заранее расставил датчики и теперь спокойно работает, а не гадает, где в проекте уже тлеет следующая проблема.
 
+## 8. Baseline, claim limits sensors и inspect
+
+«Tests green» ещё не значит «refactor safe». Пример из презентации: после извлечения helper Claude заодно нормализовал внутренний `Money` из объекта в число. Targeted tests возвращают `12 passed`, а `npm run typecheck` — ошибку:
+
+```text
+$ npm test -- delivery-quote
+12 passed
+
+$ npm run typecheck
+checkout-preview.ts:41:18 - error TS2339:
+Property 'amountCents' does not exist on type 'number'.
+```
+
+Оба сигнала правдивы. Тесты подтвердили один сценарий поведения, type-check обнаружил нарушение публичного контракта. Ошибка начинается, когда первый вывод расширяют до «change safe».
+
+Каждый sensor разрешает только ограниченное утверждение и имеет слепую зону:
+
+| Sensor | Что разрешает утверждать | Чего не доказывает |
+|---|---|---|
+| lint / static analysis | настроенные правила не нарушены | бизнес-поведение корректно |
+| type-check | checked type contracts согласованы | runtime data валидны |
+| tests | выбранные scenarios прошли assertions | остальные scenarios безопасны |
+| build | нужный artifact собирается | artifact работает правильно |
+| coverage | строки и ветки исполнялись | assertions достаточно сильные |
+| code intelligence | index видит references и связи | dynamic usage найден полностью |
+
+Ценность sensor определяется границей его утверждения, а не цветом. Пять зелёных outputs не компенсируют один красный на затронутой границе.
+
+**Baseline до первой правки** отделяет новый failure от старого шума. Если часть проверок падала ещё до Edit, after-output не показывает, что именно сломал текущий diff. Pre-existing failures записывают отдельно, после шага сравнивают delta, а не весь старый шум. Нет baseline — verdict `INCONCLUSIVE`, а не `safe`.
+
+| Check | Before | After step 1 |
+|---|---|---|
+| lint | PASS | PASS |
+| typecheck | PASS | FAIL TS2339 — new |
+| tests | 12 passed | 12 passed |
+| build | PASS | not run — no claim |
+
+Если tests зелёные, а typecheck красный, не продолжайте `continue` поверх неизвестного diff и не делайте `rollback` вслепую. Выберите **inspect**: найти, почему structural step изменил public type; `rollback` допустим, если scope уже потерян. Отсутствующий signal не становится зелёным.
+
 ## Что запомнить
 
 - Refactor без harness — лотерея: внешне ничего не меняется, а скрытый сценарий ломается.
@@ -176,6 +219,12 @@ Task spec на маленький refactor
 - Tester-agent и reviewer-agent тоже работают в рамках существующего harness.
 - Code intelligence уменьшает blast radius и размер diff.
 - Хороший refactor-шаг: harness найден → usages изучены → минимальные checks → изменение → targeted sensor → diff → широкий прогон.
+- Найденную карту harness фиксируют в `CLAUDE.md` и проектном skill `.claude/skills/verify/SKILL.md`; встроенный `/verify` так не работает.
+- Impact map подтверждает symbol/callers/type consumers/tests и отдельно фиксирует uncertainty: reflection, plugins, dynamic usage.
+- Tests green не означает refactor safe: type-check может поймать нарушение public contract.
+- Каждый sensor имеет claim limit и слепую зону; пять зелёных не компенсируют один красный на границе.
+- Baseline снимают до первой правки; pre-existing failures отделяют; нет baseline → `INCONCLUSIVE`.
+- При tests PASS и typecheck FAIL правильный ход — `inspect`, а не `continue` или слепой `rollback`.
 
 ## Практика (15–25 минут)
 

@@ -206,6 +206,27 @@ Acceptance: existing order tests pass without changes.
 
 Именно так refactoring перестаёт быть романтическим «сделаем красиво» и становится нормальной инженерной практикой: узкой, проверяемой, ревьюемой и безопасной для проекта.
 
+## 7. Контракт шире return value
+
+Одинаковый return value не спасает, если изменился public type, порядок side effects или число внешних calls. Границу observation называют **до Edit**, пока результат ещё не подталкивает переписать contract под себя.
+
+```text
+input shape stays the same
+feeCents stays the same
+etaDays stays the same
+warningCode stays the same
+public type stays the same
+carrier call stays once
+log timing not claimed
+```
+
+- return value видит непосредственный caller;
+- public contract видят другие modules и API consumers;
+- side effects наблюдают database, queue и external services;
+- operational signals становятся contract, если от них зависит support.
+
+Деталь становится observable, когда у неё есть **consumer**, а не когда она видна в коде. Поэтому debug-log иногда часть contract, а иногда просто внутренняя запись.
+
 ## Что запомнить
 
 - Refactoring — structural change without behavior change.
@@ -227,6 +248,9 @@ Acceptance: existing order tests pass without changes.
 - TASK_SPEC фиксирует Goal, Non-goals и Acceptance.
 - Если цель PR нельзя описать без «и ещё» — PR разросся.
 - Claude edits — предложения в diff; harness и чтение diff остаются обязательными.
+- Контракт шире return value: public type, порядок side effects, число внешних calls и operational signals.
+- Границу observation фиксируют до Edit, пока результат не подтолкнул переписать контракт под себя.
+- Деталь становится observable, когда у неё есть consumer, а не просто когда она видна в коде.
 
 ## Практика (15–25 минут)
 
