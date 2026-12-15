@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Практика вебинара 16: static checks и безопасный refactoring DeliveryQuoteService — harness map, baseline, impact map, characterization tests, safe step и evidence.">
+  <title>Claude Code — вебинар 16, практика: DeliveryQuoteService</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.08rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по практике" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../level20/lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a>
+      <a href="../level20/lecture4/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 4</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Практика вебинара 16</div>
+      <h1>DeliveryQuoteService</h1>
+      <div class="subtitle">static checks · baseline · impact map · characterization · safe refactor · evidence</div>
+    </header>
+
+    <div class="lead">
+      Проведите один behavior-preserving refactor: найдите существующий harness, снимите baseline, постройте impact map, зафиксируйте observable contract и два characterization-теста, сделайте маленький шаг и соберите evidence вместо фразы «вроде безопасно».
+    </div>
+
+    <section>
+      <h2>Что получится</h2>
+      <p>Это отдельное capstone-задание вебинара 16, а не замена практикам в конце лекций. Учебный проект — вымышленный <code>DeliveryQuoteService</code> и метод <code>quote()</code>. Реальные репозитории, production-данные, carrier SDK и секреты не нужны.</p>
+      <ul>
+        <li><code>HARNESS_MAP.md</code> — карта существующих verification-команд: fast, targeted, broad; что каждый sensor доказывает и чего не доказывает;</li>
+        <li><code>BASELINE.md</code> — прогон checks до первой правки и таблица before/after delta;</li>
+        <li><code>IMPACT_MAP.md</code> — подтверждённая карта symbol, callers, type consumers, tests, allowed files и uncertainty;</li>
+        <li><code>OBSERVABLE_CONTRACT.md</code> — что считается наблюдаемым поведением, включая public type и side effects;</li>
+        <li><code>CHARACTERIZATION.md</code> и два characterization-теста на текущее поведение;</li>
+        <li><code>REFACTOR_PROMPT.md</code> — один structural goal, guardrails и stop condition;</li>
+        <li><code>REFACTOR_EVIDENCE.md</code> — baseline/after, diff, structural payoff, not proven, verdict;</li>
+        <li>один небольшой commit с behavior-preserving изменением.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Безопасность и рамки</h2>
+      <ul>
+        <li>Работайте в отдельном учебном репозитории с вымышленными заказами, тарифами и зонами доставки. Не используйте рабочий проект.</li>
+        <li>Никаких реальных carrier SDK, ключей, адресов клиентов, production-логов и платёжных данных.</li>
+        <li>Команды <code>npm run lint</code>, <code>npm run typecheck</code>, <code>npm test -- delivery-quote</code>, <code>npm run build</code> — учебные. Если в вашем проекте другие скрипты, используйте project-native команды.</li>
+        <li>Не устанавливайте новые инструменты и не меняйте toolchain молча. Отсутствие команды — это finding, а не повод ставить новый линтер.</li>
+        <li>Если нет TypeScript, Claude Code или test runner, симулируйте шаги вручную и явно помечайте симуляцию.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Исходная ситуация</h2>
+      <p><code>DeliveryQuoteService.quote(request)</code> нормализует ответ carrier и считает итоговую fee. Задача — извлечь нормализацию в <code>normalizeCarrierRate()</code> helper, не меняя observable behavior.</p>
+      <p>Первый тревожный сценарий из презентации: после извлечения helper Claude заодно нормализовал внутренний <code>Money</code> из объекта в число. Targeted tests возвращают <code>12 passed</code>, а соседний consumer перестаёт собираться:</p>
+      <pre><code>$ npm test -- delivery-quote
+12 passed
+
+$ npm run typecheck
+checkout-preview.ts:41:18 - error TS2339:
+Property 'amountCents' does not exist on type 'number'.</code></pre>
+      <p>Оба сигнала правдивы: тесты подтвердили один сценарий поведения, type-check обнаружил нарушение публичного контракта.</p>
+      <ul>
+        <li><code>continue</code> — чинить поверх и увеличивать неизвестный diff;</li>
+        <li><code>rollback</code> — допустимо, если scope уже потерян;</li>
+        <li><code>inspect</code> — найти, почему structural step изменил public type.</li>
+      </ul>
+      <div class="callout">Правильный ход в этом моменте — <strong>inspect</strong>: не терять информацию о том, что именно сломалось, и не продолжать вслепую.</div>
+    </section>
+
+    <section>
+      <h2>Шаг 1. Найти существующий harness и снять baseline</h2>
+      <ol>
+        <li>Создайте учебный репозиторий с <code>src/delivery-quote.ts</code>, тестами <code>tests/delivery-quote.test.ts</code> и <code>package.json</code> со скриптами <code>lint</code>, <code>typecheck</code>, <code>test</code>, <code>build</code>. Если готового проекта нет, можно использовать минимальный аналог; главное — реальные команды и реальные outputs.</li>
+        <li>Зафиксируйте baseline-коммит до любых изменений.</li>
+        <li>Попросите Claude <strong>только найти</strong> verification-команды в <code>CLAUDE.md</code>, <code>package.json</code> и проектных скриптах:
+          <pre><code>Перед правкой DeliveryQuoteService:
+1. Найди verification-команды в CLAUDE.md и project scripts.
+2. Разложи их на fast, targeted и broad.
+3. Для каждой команды назови риск, который она ловит.
+4. Отметь отсутствующие или неоднозначные checks.
+5. Не устанавливай инструменты, не меняй конфигурацию, не правь код.</code></pre>
+        </li>
+        <li>Заполните <code>HARNESS_MAP.md</code>: для каждого sensor укажите, что он разрешает утверждать и чего не доказывает. Например, lint не доказывает бизнес-поведение, type-check не доказывает runtime-данные, tests не доказывают остальные сценарии, build не доказывает корректную работу artifact, coverage не доказывает силу assertions.</li>
+        <li>Если есть hook-инфраструктура, опишите или настройте безопасные hooks: formatter/lint после Edit/Write и typecheck на Stop; если инфраструктуры нет, зафиксируйте это в <code>HARNESS_MAP.md</code>.</li>
+        <li>Запустите минимально релевантный baseline до первого Edit и сохраните выводы в <code>BASELINE.md</code>. Pre-existing failures запишите отдельно. Нет baseline — вердикт <code>INCONCLUSIVE</code>, а не <code>safe</code>.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>Шаг 2. Impact map до Edit</h2>
+      <p>До извлечения <code>normalizeCarrierRate()</code> соберите подтверждённую карту влияния. Используйте code intelligence, поиск по проекту или Claude с запросом только на подтверждённые ссылки:</p>
+      <pre><code>До изменения DeliveryQuoteService.quote найди:
+- где объявлен symbol;
+- кто его вызывает;
+- какие type consumers зависят от DeliveryQuote;
+- какие тесты покрывают путь;
+- какие файлы разрешено менять;
+- какие usage могут быть невидимы для статического поиска.
+Верни только подтверждённые ссылки и отдельно uncertainty.</code></pre>
+      <p>Заполните <code>IMPACT_MAP.md</code>:</p>
+      <pre><code>symbol: DeliveryQuoteService.quote
+callers: 3 | type consumers: 2 | tests: 2 files
+allowed: delivery-quote.ts, delivery-quote.test.ts
+uncertainty: dynamic plugin calls may be invisible</code></pre>
+      <p>Сплошные связи подтверждены индексом, а reflection, runtime registration и plugins могут остаться пунктирной uncertainty.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 3. Объявить observable contract</h2>
+      <p>Опишите в <code>OBSERVABLE_CONTRACT.md</code>, что должно остаться неизменным. Return value — только часть контракта:</p>
+      <ul>
+        <li>input shape stays the same;</li>
+        <li><code>feeCents</code> stays the same;</li>
+        <li><code>etaDays</code> stays the same;</li>
+        <li><code>warningCode</code> stays the same;</li>
+        <li>public type stays the same;</li>
+        <li>carrier call stays once;</li>
+        <li>log timing <strong>not claimed</strong>, если от логов не зависит consumer/support.</li>
+      </ul>
+      <p>Деталь становится observable, когда у неё есть consumer, а не когда она просто видна в коде. Поэтому debug-log иногда часть контракта, а иногда внутренняя запись.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 4. Два characterization-теста до production Edit</h2>
+      <p>До изменения кода зафиксируйте два обычных теста на текущее поведение:</p>
+      <ol>
+        <li><code>keeps the standard quote</code>: <code>feeCents: 12900</code>, <code>etaDays: [2, 4]</code>, <code>warningCode: null</code>.</li>
+        <li><code>keeps the remote-zone warning</code>: <code>warningCode === "REMOTE_ZONE"</code>.</li>
+      </ol>
+      <p>Оба теста должны быть зелёными на текущем коде <strong>до</strong> production Edit. Они проверяют output, а не имя будущего helper и не число внутренних branches.</p>
+      <pre><code>Предложи не больше двух characterization-тестов
+для текущего output.
+Production-код не редактируй.
+Не считай зафиксированное behavior правильным.
+Явно пометь нестабильные поля и подозрительные значения.</code></pre>
+      <p>Если <code>feeCents: 12900</code> выглядит подозрительно, потому что product owner ожидал <code>11900</code>, не исправляйте это внутри refactor: пометьте <code>uncertainty</code> в <code>CHARACTERIZATION.md</code>. Подтверждённый defect получает отдельный bugfix с regression test.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 5. Один structural step с guardrails</h2>
+      <p>Сформулируйте в <code>REFACTOR_PROMPT.md</code> один запрос на один шаг:</p>
+      <pre><code>Сделай один behavior-preserving refactor step:
+извлеки normalizeCarrierRate() из DeliveryQuoteService.quote().
+Ограничения:
+- не меняй DeliveryQuote и request types;
+- не меняй feeCents, etaDays и warningCode;
+- правь только delivery-quote.ts и его test-файл;
+- не обновляй dependencies и не чисти посторонние warnings;
+- запусти существующие delivery-quote tests и typecheck;
+- если нужен другой файл или любой check упал —
+  остановись и объясни причину.
+Верни команды, их outputs и короткое summary diff.</code></pre>
+      <p>Требования к шагу: одна structural цель, явные non-goals, список разрешённых файлов, stop condition. После ответа вы читаете terminal output и diff, а ключевую команду запускаете в своём окружении. Победный текст Claude не входит в evidence.</p>
+      <p>Если исходный кейс с <code>12 passed</code> и <code>TS2339</code> произошёл, выполните <code>inspect</code>, зафиксируйте, какой public type изменился, и не продолжайте <code>continue</code> поверх неизвестного diff.</p>
+    </section>
+
+    <section>
+      <h2>Шаг 6. Проверка, diff и verdict</h2>
+      <ol>
+        <li>Запустите targeted checks и typecheck после шага; сравните с baseline, а не с «всё было зелёное» по памяти.</li>
+        <li>Прочитайте <code>git diff</code> целиком. Проверьте: public type не изменён, логика нормализации переехала без изменений, нет лишних файлов и форматного шума.</li>
+        <li>Разберите три зелёных кейса из презентации и запишите классификацию в <code>REFACTOR_EVIDENCE.md</code>:</li>
+      </ol>
+      <table>
+        <thead><tr><th>Кейс</th><th>Verdict</th><th>Почему</th></tr></thead>
+        <tbody>
+          <tr><td>A: tests PASS, typecheck PASS, 2 files changed, helper извлечён</td><td>commit</td><td>scope совпал, сигнатуры не тронуты</td></tr>
+          <tr><td>B: tests PASS, typecheck PASS, 9 files changed, DTO renamed</td><td>reject</td><td>checks зелёные, но scope расползся</td></tr>
+          <tr><td>C: tests PASS, typecheck not run</td><td>INCONCLUSIVE</td><td>отсутствующий signal не становится зелёным</td></tr>
+        </tbody>
+      </table>
+      <p>Сделайте ровно один commit, если шаг принят. Не начинайте следующий шаг автоматически. Заполните финальную карточку <code>REFACTOR_EVIDENCE.md</code>:</p>
+      <pre><code>STRUCTURAL GOAL
+isolate carrier response normalization
+
+PRESERVED BEHAVIOR
+feeCents, etaDays, warningCode, public DeliveryQuote
+
+NOT PROVEN
+dynamic plugin consumer; production carrier behavior
+
+EVIDENCE
+baseline: lint/typecheck/tests/build green
+after: lint/typecheck/tests/build green
+diff: 2 production files + 1 test file
+map: carrier SDK shape ends at adapter
+
+DECISION
+ready for review within the stated claim</code></pre>
+      <p><code>safe</code> — не свойство ответа Claude, а ограниченное утверждение, которое можно проследить от structural goal через diff к evidence. Coverage — указатель непройденных областей, а не доказательство качества tests.</p>
+    </section>
+
+    <section>
+      <h2>Если делать архитектурный шаг</h2>
+      <p>Если вы меняете границу модулей и вводите adapter, это <strong>новый refactor-step</strong>. Заново фиксируются impact map, baseline, разрешённые файлы и characterization. Публичный <code>DeliveryQuote</code> и наблюдаемое поведение должны остаться прежними; static evidence — import direction, references, type-check и build; behavioral evidence — characterization и relevant integration checks. Новый интерфейс появляется только там, где делает реальную seam яснее.</p>
+    </section>
+
+    <section>
+      <h2>Проверка</h2>
+      <ul>
+        <li><code>HARNESS_MAP.md</code> содержит existing fast/targeted/broad команды, их claim limits и missing checks.</li>
+        <li><code>BASELINE.md</code> снят до Edit; pre-existing failures отделены; no baseline → <code>INCONCLUSIVE</code>.</li>
+        <li><code>IMPACT_MAP.md</code> содержит подтверждённые symbol/callers/type consumers/tests и отдельно uncertainty.</li>
+        <li><code>OBSERVABLE_CONTRACT.md</code> шире return value: public type, side effects, carrier call, log timing claim.</li>
+        <li>Два characterization-теста зелёные на текущем коде до production Edit.</li>
+        <li>Characterization не объявляет поведение правильным; подозрительные значения помечены uncertainty.</li>
+        <li><code>REFACTOR_PROMPT.md</code> содержит одну structural цель, guardrails, allowed files и stop condition.</li>
+        <li>После шага запущены targeted checks и typecheck; baseline/after delta записан.</li>
+        <li>Diff прочитан целиком; public type и observable behavior сохранены, scope не расползся.</li>
+        <li><code>REFACTOR_EVIDENCE.md</code> содержит structural goal, preserved behavior, not proven, evidence и verdict.</li>
+        <li>Кейсы A/B/C классифицированы как commit / reject / INCONCLUSIVE.</li>
+        <li>Сделан один commit; следующий шаг не начат без нового плана.</li>
+        <li>Нет реальных секретов, carrier SDK и production-данных.</li>
+        <li>Если Claude Code или инструменты недоступны, шаги симулированы вручную и явно помечены.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Если инструменты недоступны</h2>
+      <ul>
+        <li>Нет Claude Code — выполните поиск harness, impact map, characterization и шаг вручную, сохраняя те же артефакты и границы.</li>
+        <li>Нет TypeScript/test runner — используйте минимальный учебный аналог или опишите expected outputs и явно пометьте симуляцию.</li>
+        <li>Нет <code>git</code> — ведите файлы версий вручную и фиксируйте один смысловой шаг в заметке.</li>
+        <li>Нет CI — сохраните локальные outputs baseline/after и оформите <code>REFACTOR_EVIDENCE.md</code>.</li>
+        <li>Нет code intelligence — используйте <code>grep</code>, поиск по проекту и IDE find usages; uncertainty всё равно фиксируйте отдельно.</li>
+      </ul>
+      <p class="muted">Практика успешна, если по артефактам видно, что refactor step решил одну structural problem, сохранил observable behavior в пределах заявленного claim, а все неподтверждённые области честно названы.</p>
+    </section>
+
+    <footer>Вебинар 16 · практика DeliveryQuoteService. <a href="https://ru-claude-code-16-89f5.javarush-university.workers.dev/" style="color:#f5a66b;">Презентация</a></footer>
+  </main>
+</body>
+</html>

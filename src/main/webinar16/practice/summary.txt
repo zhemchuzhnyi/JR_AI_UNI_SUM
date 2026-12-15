@@ -1,0 +1,223 @@
+# Практика вебинара 16 — Static checks и безопасный refactoring: DeliveryQuoteService
+
+Это отдельное capstone-задание вебинара 16, а не замена практикам в конце лекций. Вы проводите один behavior-preserving refactor сервиса расчёта доставки: находите существующий harness, снимаете baseline, строите impact map, фиксируете observable contract и два characterization-теста, делаете один маленький шаг и собираете evidence вместо фразы «вроде безопасно».
+
+Учебный проект — вымышленный `DeliveryQuoteService` и метод `quote()`. Реальные репозитории, production-данные, carrier SDK и секреты не нужны.
+
+## Что получится
+
+- `HARNESS_MAP.md` — карта существующих verification-команд: fast, targeted, broad; что каждый sensor доказывает и чего не доказывает;
+- `BASELINE.md` — прогон checks до первой правки и таблица before/after delta;
+- `IMPACT_MAP.md` — подтверждённая карта symbol, callers, type consumers, tests, allowed files и uncertainty;
+- `OBSERVABLE_CONTRACT.md` — что считается наблюдаемым поведением, включая public type и side effects;
+- `CHARACTERIZATION.md` и два characterization-теста на текущее поведение;
+- `REFACTOR_PROMPT.md` — один structural goal, guardrails и stop condition;
+- `REFACTOR_EVIDENCE.md` — baseline/after, diff, structural payoff, not proven, verdict;
+- один небольшой commit с behavior-preserving изменением.
+
+## Безопасность и рамки
+
+- Работайте в отдельном учебном репозитории с вымышленными заказами, тарифами и зонами доставки. Не используйте рабочий проект.
+- Никаких реальных carrier SDK, ключей, адресов клиентов, production-логов и платёжных данных.
+- Команды `npm run lint`, `npm run typecheck`, `npm test -- delivery-quote`, `npm run build` — учебные. Если в вашем проекте другие скрипты, используйте project-native команды.
+- Не устанавливайте новые инструменты и не меняйте toolchain молча. Отсутствие команды — это finding, а не повод ставить новый линтер.
+- Если нет TypeScript, Claude Code или test runner, симулируйте шаги вручную и явно помечайте симуляцию.
+
+## Исходная ситуация
+
+`DeliveryQuoteService.quote(request)` нормализует ответ carrier и считает итоговую fee. Задача — извлечь нормализацию в `normalizeCarrierRate()` helper, не меняя observable behavior.
+
+Первый тревожный сценарий из презентации: после извлечения helper Claude заодно нормализовал внутренний `Money` из объекта в число. Targeted tests возвращают `12 passed`, а соседний consumer перестаёт собираться:
+
+```text
+$ npm test -- delivery-quote
+12 passed
+
+$ npm run typecheck
+checkout-preview.ts:41:18 - error TS2339:
+Property 'amountCents' does not exist on type 'number'.
+```
+
+Оба сигнала правдивы: тесты подтвердили один сценарий поведения, type-check обнаружил нарушение публичного контракта. Варианты:
+
+- `continue` — чинить поверх и увеличивать неизвестный diff;
+- `rollback` — допустимо, если scope уже потерян;
+- `inspect` — найти, почему structural step изменил public type.
+
+Правильный ход в этом моменте — **inspect**: не терять информацию о том, что именно сломалось, и не продолжать вслепую.
+
+## Шаг 1. Найти существующий harness и снять baseline
+
+1. Создайте учебный репозиторий с `src/delivery-quote.ts`, тестами `tests/delivery-quote.test.ts` и `package.json` со скриптами `lint`, `typecheck`, `test`, `build`. Если готового проекта нет, можно использовать минимальный аналог; главное — реальные команды и реальные outputs.
+2. Зафиксируйте baseline-коммит до любых изменений.
+3. Попросите Claude **только найти** verification-команды в `CLAUDE.md`, `package.json` и проектных скриптах:
+
+```text
+Перед правкой DeliveryQuoteService:
+1. Найди verification-команды в CLAUDE.md и project scripts.
+2. Разложи их на fast, targeted и broad.
+3. Для каждой команды назови риск, который она ловит.
+4. Отметь отсутствующие или неоднозначные checks.
+5. Не устанавливай инструменты, не меняй конфигурацию, не правь код.
+```
+
+4. Заполните `HARNESS_MAP.md`: для каждого sensor укажите, что он разрешает утверждать и чего не доказывает. Например, lint не доказывает бизнес-поведение, type-check не доказывает runtime-данные, tests не доказывают остальные сценарии, build не доказывает корректную работу artifact, coverage не доказывает силу assertions.
+5. Если есть hook-инфраструктура, опишите или настройте безопасные hooks: formatter/lint после Edit/Write и typecheck на Stop; если инфраструктуры нет, зафиксируйте это в `HARNESS_MAP.md`.
+6. Запустите минимально релевантный baseline до первого Edit и сохраните выводы в `BASELINE.md`. Pre-existing failures запишите отдельно. Нет baseline — вердикт `INCONCLUSIVE`, а не `safe`.
+
+## Шаг 2. Impact map до Edit
+
+До извлечения `normalizeCarrierRate()` соберите подтверждённую карту влияния. Используйте code intelligence, поиск по проекту или Claude с запросом только на подтверждённые ссылки:
+
+```text
+До изменения DeliveryQuoteService.quote найди:
+- где объявлен symbol;
+- кто его вызывает;
+- какие type consumers зависят от DeliveryQuote;
+- какие тесты покрывают путь;
+- какие файлы разрешено менять;
+- какие usage могут быть невидимы для статического поиска.
+Верни только подтверждённые ссылки и отдельно uncertainty.
+```
+
+Заполните `IMPACT_MAP.md`:
+
+```text
+symbol: DeliveryQuoteService.quote
+callers: 3 | type consumers: 2 | tests: 2 files
+allowed: delivery-quote.ts, delivery-quote.test.ts
+uncertainty: dynamic plugin calls may be invisible
+```
+
+Помните: сплошные связи подтверждены индексом, а reflection, runtime registration и plugins могут остаться пунктирной uncertainty.
+
+## Шаг 3. Объявить observable contract
+
+Опишите в `OBSERVABLE_CONTRACT.md`, что должно остаться неизменным. Return value — только часть контракта:
+
+- input shape stays the same;
+- `feeCents` stays the same;
+- `etaDays` stays the same;
+- `warningCode` stays the same;
+- public type stays the same;
+- carrier call stays once;
+- log timing **not claimed** (если от логов не зависит consumer/support).
+
+Деталь становится observable, когда у неё есть consumer, а не когда она просто видна в коде. Поэтому debug-log иногда часть контракта, а иногда внутренняя запись.
+
+## Шаг 4. Два characterization-теста до production Edit
+
+До изменения кода зафиксируйте два обычных теста на текущее поведение:
+
+1. `keeps the standard quote`: `feeCents: 12900`, `etaDays: [2, 4]`, `warningCode: null`.
+2. `keeps the remote-zone warning`: `warningCode === "REMOTE_ZONE"`.
+
+Оба теста должны быть зелёными на текущем коде **до** production Edit. Они проверяют output, а не имя будущего helper и не число внутренних branches.
+
+Запрос к Claude:
+
+```text
+Предложи не больше двух characterization-тестов
+для текущего output.
+Production-код не редактируй.
+Не считай зафиксированное behavior правильным.
+Явно пометь нестабильные поля и подозрительные значения.
+```
+
+Если `feeCents: 12900` выглядит подозрительно, потому что product owner ожидал `11900`, не исправляйте это внутри refactor: пометьте `uncertainty` в `CHARACTERIZATION.md`. Подтверждённый defect получает отдельный bugfix с regression test. Characterization делает behavior invariant для refactor, а не сертификатом правильности.
+
+## Шаг 5. Один structural step с guardrails
+
+Сформулируйте в `REFACTOR_PROMPT.md` один запрос на один шаг:
+
+```text
+Сделай один behavior-preserving refactor step:
+извлеки normalizeCarrierRate() из DeliveryQuoteService.quote().
+Ограничения:
+- не меняй DeliveryQuote и request types;
+- не меняй feeCents, etaDays и warningCode;
+- правь только delivery-quote.ts и его test-файл;
+- не обновляй dependencies и не чисти посторонние warnings;
+- запусти существующие delivery-quote tests и typecheck;
+- если нужен другой файл или любой check упал —
+  остановись и объясни причину.
+Верни команды, их outputs и короткое summary diff.
+```
+
+Требования к шагу:
+
+- одна structural цель — извлечение helper;
+- явные non-goals: bugfix, feature, migration, dependency updates;
+- список разрешённых файлов;
+- stop condition при падении check или необходимости выйти за scope;
+- после ответа вы читаете terminal output и diff, а ключевую команду запускаете в своём окружении. Победный текст Claude не входит в evidence.
+
+Если исходный кейс с `12 passed` и `TS2339` произошёл, выполните `inspect`, зафиксируйте, какой public type изменился, и не продолжайте `continue` поверх неизвестного diff.
+
+## Шаг 6. Проверка, diff и verdict
+
+1. Запустите targeted checks и typecheck после шага; сравните с baseline, а не с «всё было зелёное» по памяти.
+2. Прочитайте `git diff` целиком. Проверьте: public type не изменён, логика нормализации переехала без изменений, нет лишних файлов и форматного шума.
+3. Разберите три зелёных кейса из презентации и запишите классификацию в `REFACTOR_EVIDENCE.md`:
+
+| Кейс | Verdict | Почему |
+|---|---|---|
+| A: tests PASS, typecheck PASS, 2 files changed, helper извлечён | commit | scope совпал, сигнатуры не тронуты |
+| B: tests PASS, typecheck PASS, 9 files changed, DTO renamed | reject | checks зелёные, но scope расползся |
+| C: tests PASS, typecheck not run | INCONCLUSIVE | отсутствующий signal не становится зелёным |
+
+4. Сделайте ровно один commit, если шаг принят. Не начинайте следующий шаг автоматически.
+5. Заполните финальную карточку `REFACTOR_EVIDENCE.md`:
+
+```text
+STRUCTURAL GOAL
+isolate carrier response normalization
+
+PRESERVED BEHAVIOR
+feeCents, etaDays, warningCode, public DeliveryQuote
+
+NOT PROVEN
+dynamic plugin consumer; production carrier behavior
+
+EVIDENCE
+baseline: lint/typecheck/tests/build green
+after: lint/typecheck/tests/build green
+diff: 2 production files + 1 test file
+map: carrier SDK shape ends at adapter
+
+DECISION
+ready for review within the stated claim
+```
+
+Помните: `safe` — не свойство ответа Claude, а ограниченное утверждение, которое можно проследить от structural goal через diff к evidence. Coverage — указатель непройденных областей, а не доказательство качества tests.
+
+## Если делать архитектурный шаг
+
+Если вы меняете границу модулей и вводите adapter, это **новый refactor-step**. Заново фиксируются impact map, baseline, разрешённые файлы и characterization. Публичный `DeliveryQuote` и наблюдаемое поведение должны остаться прежними; static evidence — import direction, references, type-check и build; behavioral evidence — characterization и relevant integration checks. Новый интерфейс появляется только там, где делает реальную seam яснее.
+
+## Проверка
+
+- `HARNESS_MAP.md` содержит existing fast/targeted/broad команды, их claim limits и missing checks.
+- `BASELINE.md` снят до Edit; pre-existing failures отделены; no baseline → `INCONCLUSIVE`.
+- `IMPACT_MAP.md` содержит подтверждённые symbol/callers/type consumers/tests и отдельно uncertainty.
+- `OBSERVABLE_CONTRACT.md` шире return value: public type, side effects, carrier call, log timing claim.
+- Два characterization-теста зелёные на текущем коде до production Edit.
+- Characterization не объявляет поведение правильным; подозрительные значения помечены uncertainty.
+- `REFACTOR_PROMPT.md` содержит одну structural цель, guardrails, allowed files и stop condition.
+- После шага запущены targeted checks и typecheck; baseline/after delta записан.
+- Diff прочитан целиком; public type и observable behavior сохранены, scope не расползся.
+- `REFACTOR_EVIDENCE.md` содержит structural goal, preserved behavior, not proven, evidence и verdict.
+- Кейсы A/B/C классифицированы как commit / reject / INCONCLUSIVE.
+- Сделан один commit; следующий шаг не начат без нового плана.
+- Нет реальных секретов, carrier SDK и production-данных.
+- Если Claude Code или инструменты недоступны, шаги симулированы вручную и явно помечены.
+
+## Если инструменты недоступны
+
+- Нет Claude Code — выполните поиск harness, impact map, characterization и шаг вручную, сохраняя те же артефакты и границы.
+- Нет TypeScript/test runner — используйте минимальный учебный аналог или опишите expected outputs и явно пометьте симуляцию.
+- Нет `git` — ведите файлы версий вручную и фиксируйте один смысловой шаг в заметке.
+- Нет CI — сохраните локальные outputs baseline/after и оформите `REFACTOR_EVIDENCE.md`.
+- Нет code intelligence — используйте `grep`, поиск по проекту и IDE find usages; uncertainty всё равно фиксируйте отдельно.
+
+Практика успешна, если по артефактам видно, что refactor step решил одну structural problem, сохранил observable behavior в пределах заявленного claim, а все неподтверждённые области честно названы.
