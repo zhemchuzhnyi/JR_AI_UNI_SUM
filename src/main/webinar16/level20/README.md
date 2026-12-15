@@ -5,5 +5,6 @@
 - [Лекция 1 — Verification harness: сенсоры](lecture1/index.html)
 - [Лекция 2 — Refactoring и behavior preservation](lecture2/index.html)
 - [Лекция 3 — Lightweight characterization](lecture3/index.html)
+- [Лекция 4 — Safe incremental refactoring loop](lecture4/index.html)
 
 Презентация вебинара 16: https://ru-claude-code-16-89f5.javarush-university.workers.dev/

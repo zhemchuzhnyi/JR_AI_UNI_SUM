@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Safe incremental refactoring loop: маленькая цель, safety net, узкий запрос к Claude, проверка, чтение diff, право на стоп и один шаг — один commit.">
+  <title>Claude Code — 20 уровень, лекция 4</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture3/index.html" style="color:#f5a66b;text-decoration:none;">← Лекция 3</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Incremental refactoring</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">20 уровень · лекция 4</div>
+    </header>
+
+    <div class="lead">
+      Безопасный refactor — скучный и дробный: маленькая цель, safety net, минимальное изменение, точечная проверка, чтение diff и один commit. Цикл заканчивается вопросом, можно ли откатить шаг отдельно.
+    </div>
+
+    <section>
+      <h2>1. Refactor без цикла почти всегда расползается</h2>
+      <p>Когда человек видит тяжёлый метод на 120 строк, очень хочется написать что-то вроде: «Claude, сделай красиво». Он делает красиво, попутно переименовывает полпроекта и чинит «подозрительные места» по соседству. А вы смотрите на diff так, как смотрят на мебель после переезда: вроде всё ваше, но ничего не на своём месте. Проблема не в Claude, а в отсутствии цикла управления.</p>
+      <p>Refactor опасен не тем, что меняет логику — хороший refactor логику не трогает. Он опасен тем, что легко случайно изменить поведение под видом «структурного улучшения». Вынесли проверку в helper, заодно переименовали пару полей, рядом обнаружилось дублирование, «раз уж тронули сервис, подчистим и зависимости». Через двадцать минут вы уже не в refactor, а в маленьком локальном апокалипсисе.</p>
+      <div class="callout">Безопасный refactoring не выглядит героически: один маленький шаг, одна узкая проверка, один понятный diff, один commit.</div>
+    </section>
+
+    <section>
+      <h2>2. Из чего состоит safe incremental loop</h2>
+      <p>Если убрать всё лишнее, безопасный цикл refactoring выглядит просто — он не требует магии и почти не меняется от проекта к проекту. Меняются только команды harness и имена файлов. Ритм один: маленькая цель, safety net, минимальное изменение, точечная проверка, diff, шаг зафиксирован.</p>
+      <pre><code>Маленькая цель
+  → подтвердить safety net
+  → минимальное изменение
+  → точечная проверка
+  → просмотр diff
+  → один commit
+  → нужен ещё шаг?
+       да → следующая маленькая цель
+       нет → стоп</code></pre>
+      <table>
+        <thead><tr><th>Этап</th><th>Главный вопрос</th><th>Что используем</th></tr></thead>
+        <tbody>
+          <tr><td>Маленькая цель</td><td>Что меняю ровно сейчас?</td><td><code>TASK_SPEC.md</code>, затронутые файлы</td></tr>
+          <tr><td>Safety net</td><td>Чем я поймаю поломку?</td><td>harness, lightweight characterization</td></tr>
+          <tr><td>Минимальное изменение</td><td>Не расползаются ли границы задачи?</td><td>запрос Claude с явными ограничениями</td></tr>
+          <tr><td>Точечная проверка</td><td>Что сломалось сразу?</td><td>точечный тест, build, lint</td></tr>
+          <tr><td>Просмотр diff</td><td>Понимаю ли я каждую строку?</td><td><code>git diff</code>, reviewer-agent</td></tr>
+          <tr><td>Фиксация</td><td>Можно ли это откатить отдельно?</td><td>один commit</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Цикл заканчивается не «ну вроде лучше стало», а вопросом: можно ли этот шаг откатить отдельно? Нельзя — шаг слишком большой.</div>
+    </section>
+
+    <section>
+      <h2>3. Маленькая цель: один осмысленный кусок за раз</h2>
+      <p>Самая трудная часть refactoring — не написать код, а не позволить себе захватить лишнее. Рядом почти всегда лежит «ещё одна мелочь, которую удобно поправить». Safe loop и существует, чтобы вы не лечили весь организм одним пластырем.</p>
+      <p>В <code>OrderService.finalizeOrder()</code> разросся блок проверок, метод стал хуже читаться. Хорошая маленькая цель: <strong>«вынести начальную валидацию заказа в приватный helper»</strong>. Шаг умещается в одну точечную проверку и один понятный diff. Плохая цель: «привести OrderService в порядок» — границы бездонные.</p>
+      <pre><code>public OrderResult finalizeOrder(Order order) {
+    if (order == null) {
+        throw new IllegalArgumentException("Заказ обязателен");
+    }
+    if (!order.isPaid()) {
+        return OrderResult.rejected("NOT_PAID");
+    }
+    if (order.stock() == 0) {
+        return OrderResult.rejected("OUT_OF_STOCK");
+    }
+    return OrderResult.finalized("Заказ подтвержден");
+}</code></pre>
+      <p>После одного допустимого шага:</p>
+      <pre><code>public OrderResult finalizeOrder(Order order) {
+    validateOrder(order); // метод читается проще
+
+    if (!order.isPaid()) {
+        return OrderResult.rejected("NOT_PAID");
+    }
+    if (order.stock() == 0) {
+        return OrderResult.rejected("OUT_OF_STOCK");
+    }
+    return OrderResult.finalized("Заказ подтвержден");
+}
+
+private void validateOrder(Order order) {
+    if (order == null) {
+        throw new IllegalArgumentException("Заказ обязателен");
+    }
+}</code></pre>
+      <p>Изменение объясняется одним предложением: «Я вынес начальную валидацию в приватный helper, не меняя public API и остального поведения». Нужно три абзаца на рассказ об одном шаге — шаг слишком большой.</p>
+      <p>Иногда Claude предлагает странное имя helper-методу из соседнего контекста: рефакторите <code>finalizeOrder</code>, а он зовёт helper <code>validateRefundEligibility</code>. Это признак, что контекст смешался, и diff надо читать особенно внимательно. Название — часть смысла. Едет смысл — следом едут границы задачи.</p>
+    </section>
+
+    <section>
+      <h2>4. Запрос к Claude: не помогать слишком широко</h2>
+      <p>Когда маленькая цель выбрана, следующая задача — не дать Claude превратить шаг в «улучшение всего хорошего против всего плохого». В запросе нужны три вещи: <strong>узкие границы, явные ограничения и условие остановки</strong>. Без них модель искренне начнёт «помогать».</p>
+      <pre><code>Сделай OrderService чище и современнее.
+Если увидишь что-то рядом, тоже поправь.</code></pre>
+      <p>Это фактически приглашение к широкому refactor. Хороший запрос:</p>
+      <pre><code>Рефакторим только один шаг.
+Вынеси начальную валидацию из метода finalizeOrder
+в приватный helper validateOrder.
+Не меняй public API.
+Не меняй статусы и причины OrderResult.
+Не редактируй файлы вне orders-модуля.
+После изменения запусти только OrdersUnitTest.
+Если тесты упадут, остановись и объясни причину.</code></pre>
+      <p>Здесь хорошо всё: «только один шаг», границы (не менять API и observable result, не выходить за модуль), проверка и условие остановки — тесты упали, значит остановиться и объяснить.</p>
+      <p>Точные команды запуска Claude Code, названия slash-команд и режимы зависят от версии окружения. Порядок действий не меняется: вы не ищете волшебную кнопку «safe refactor», а строите запрос, при котором нельзя честно «случайно помочь слишком широко».</p>
+      <p>Полезно попросить Claude сначала кратко описать план изменения, а потом уже редактировать код. Вместо «сделай» вы получаете «вот что я собираюсь сделать» — и сюрпризов в diff меньше.</p>
+    </section>
+
+    <section>
+      <h2>5. После изменения: проверка, diff, право на стоп</h2>
+      <p>После каждого изменения делаете две вещи: запускаете точечную проверку и читаете diff. Не одну — обе, и в таком порядке.</p>
+      <pre><code>./gradlew test --tests '*OrdersUnitTest'
+git diff -- src/main/java/com/acmeretail/orders/OrderService.java</code></pre>
+      <p>Сначала вы ловите поломку быстрым датчиком. Потом смотрите, что именно изменилось: тест бывает зелёным, а diff плохим — лишние переименования, форматные правки в соседних участках, движение кода без ценности.</p>
+      <div class="callout">Упал после refactor существующий тест — не менять тест, а разбираться, не изменили ли вы поведение. Refactor проходит на старых тестах.</div>
+      <p>Если в Workflow Kit есть reviewer-agent, его удобно использовать как дополнительную пару глаз. Контракт может быть коротким:</p>
+      <pre><code>name: reviewer
+description: Проверяет, что рефактор не изменил поведение
+tools: [Read, Bash(git diff), Bash(./gradlew test*)]
+output_contract: |
+  - BEHAVIOR_PRESERVED / BEHAVIOR_CHANGED / INCONCLUSIVE
+  - затронутые публичные символы
+  - ссылка на вывод тестов</code></pre>
+      <p>Так вы мыслите не «нравится / не нравится diff», а категориями preserved, changed, inconclusive.</p>
+      <p>И ещё важнее — <strong>право на стоп</strong>, не моральное, а процедурное. «Claude тронул соседний файл», «после второй попытки тесты всё ещё падают», «diff разросся», «я не могу объяснить каждую строку» — вы не продолжаете, а останавливаете шаг.</p>
+      <table>
+        <thead><tr><th>Сигнал</th><th>Что это обычно значит</th><th>Что делать</th></tr></thead>
+        <tbody>
+          <tr><td>Diff вышел за модуль</td><td>границы задачи поплыли</td><td>откатить лишнее, сузить шаг</td></tr>
+          <tr><td>Тронуты unrelated files</td><td>модель «помогла рядом»</td><td>restore / discard лишние правки</td></tr>
+          <tr><td>Тесты всё ещё падают после второй попытки</td><td>это уже не маленький шаг</td><td>rollback и диагностика</td></tr>
+          <tr><td>Не можете объяснить diff</td><td>нет управляемости</td><td>не commit'ить, перечитать и сузить</td></tr>
+          <tr><td>Появилась мысль «заодно поправлю…»</td><td>начинается расползание задачи</td><td>открыть отдельную задачу</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Claude умеет писать убедительно. <code>git diff</code> умеет писать честно.</div>
+    </section>
+
+    <section>
+      <h2>6. Один шаг — один commit</h2>
+      <p>Коммит в этом цикле — не формальность в духе «на всякий случай сохранился», а граница смысла. <strong>Один смысловой шаг — один commit.</strong> Не «один файл», не «один час работы», не «всё, что наделали до обеда». Именно одна трансформация, которую можно отдельно понять и откатить.</p>
+      <pre><code>git add src/main/java/com/acmeretail/orders/OrderService.java
+git commit -m "refactor(orders): extract finalization validation helper"</code></pre>
+      <p>Если следующим шагом вы захотите переименовать локальную переменную или вынести публикацию события — это следующий commit, а не дописывание предыдущего «заодно». Тогда история не превращается в кашу, а вы в любой момент возвращаете проект к стабильной точке.</p>
+      <p>Хорошее сообщение коммита в refactor почти всегда отвечает на два вопроса: <strong>что изменили</strong> и <strong>почему это безопасно</strong>. Если из сообщения не видно, что шаг был behavior-preserving, полезная информация потеряна.</p>
+      <p>Если шаг пошёл не туда, не просите Claude «починить поверх». Сначала diff, потом откат конкретных файлов через Git или возврат к checkpoint'у, и только потом заново. Наслоение правок поверх непонятного промежуточного состояния — любимый способ превратить маленький refactor в очень творческую археологию.</p>
+    </section>
+
+    <section>
+      <h2>7. Commerce OS: один безопасный шаг целиком</h2>
+      <p>Пройдём полный микро-цикл на Commerce OS. Вы заметили: <code>OrderService.finalizeOrder()</code> читается плохо из-за начальной валидации и inline-проверок. Задача одна: сделать метод короче и понятнее, не меняя поведение.</p>
+      <ol>
+        <li>Смотрите в <code>CLAUDE.md</code>, подтверждаете local harness: есть <code>OrdersUnitTest</code>, при желании — более широкий прогон. Есть ли 1–2 lightweight characterization checks на <code>FINALIZED</code> и <code>REJECTED / OUT_OF_STOCK</code>? Для локального шага достаточно.</li>
+        <li>Запрос — не «отрефактори OrderService», а именно шаг:
+          <pre><code>Сделай только один refactor-шаг в OrderService.finalizeOrder.
+Нужно вынести начальную валидацию заказа
+в приватный helper validateOrder.
+Не меняй public API, статусы OrderResult и тексты причин.
+Не трогай другие файлы.
+После изменения запусти OrdersUnitTest.
+Если тест упадёт, остановись и объясни, в чём проблема.</code></pre>
+        </li>
+        <li>Claude делает правку — вы не читаете его победный текст как эпос, а сразу запускаете targeted check.</li>
+        <li>Тест зелёный — половина истории. Открываете diff и читаете целиком. Ровно вынос helper-метода — отлично. Заодно переименован <code>eventPublisher</code> в <code>publisher</code>, переставлены импорты, переписан соседний метод «для единообразия» — откатывайте лишнее и повторяйте с более узким scope.</li>
+        <li>Можно попросить reviewer-agent посмотреть diff в режиме refactor review:
+          <pre><code>Проверь текущий diff как behavior-preserving refactor.
+Верни одно из состояний:
+BEHAVIOR_PRESERVED, BEHAVIOR_CHANGED или INCONCLUSIVE.
+Укажи, какие публичные символы затронуты и на какие проверки ты опираешься.
+Код не меняй.</code></pre>
+        </li>
+        <li>Если агент вернул <code>BEHAVIOR_PRESERVED</code>, а вы понимаете diff строка в строку — фиксируйте. <code>INCONCLUSIVE</code> — не спорьте до утра: обычно это значит, что тестов маловато или diff вышел за понятный объём.</li>
+        <li>Делаете commit. Шаг заканчивается. Следующий не начинается автоматически, не «раз уж всё открылось, давайте вынесем ещё публикацию события»: без нового маленького плана, запроса и цикла — нет. Именно эта пауза делает процесс управляемым.</li>
+      </ol>
+      <div class="callout">В таком ритме Claude помогает двигать маленькие понятные куски, harness даёт сигнал, diff показывает правду, а вы остаётесь человеком, который понимает, что именно меняется.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Refactor без цикла расползается: «сделай красиво» превращается в переименование полпроекта.</li>
+        <li>Safe loop: маленькая цель → safety net → минимальное изменение → точечная проверка → diff → один commit.</li>
+        <li>Цикл заканчивается вопросом, можно ли откатить шаг отдельно.</li>
+        <li>Маленькая цель — один осмысленный кусок, например вынести начальную валидацию в helper.</li>
+        <li>Хорошая цель описывается одним предложением; три абзаца — шаг слишком большой.</li>
+        <li>Странное имя helper из соседнего контекста — сигнал смешения контекста и повод внимательно читать diff.</li>
+        <li>В запросе к Claude нужны узкие границы, явные ограничения и условие остановки.</li>
+        <li>Плохой запрос: «сделай чище и современнее, если увидишь что-то рядом — поправь».</li>
+        <li>Хороший запрос: только один шаг, не менять API/статусы/тексты, не трогать другие файлы, запустить конкретный тест, остановиться при падении.</li>
+        <li>Полезно попросить сначала план, потом редактирование.</li>
+        <li>После изменения запускайте точечную проверку и читайте diff — обе вещи, в таком порядке.</li>
+        <li>Зелёный тест не оправдывает плохой diff: лишние переименования и форматирование надо откатывать.</li>
+        <li>Упал существующий тест — не менять тест, а разбираться в поведении.</li>
+        <li>Reviewer-agent может вернуть BEHAVIOR_PRESERVED / BEHAVIOR_CHANGED / INCONCLUSIVE.</li>
+        <li>Право на стоп: diff вне модуля, unrelated files, вторая неудачная попытка, непонятный diff, мысль «заодно поправлю».</li>
+        <li>Один шаг — один commit; сообщение коммита отвечает, что изменили и почему безопасно.</li>
+        <li>Не чинить поверх непонятного состояния: сначала diff, потом откат/checkpoint и заново.</li>
+        <li>После commit шаг заканчивается; следующий начинается с нового маленького плана.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> провести один безопасный incremental refactor-шаг на учебном <code>finalizeOrder</code>: маленькая цель, safety net, узкий запрос, точечная проверка, чтение diff и один commit.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Возьмите учебный проект из практики лекции 3 с <code>finalizeOrder</code> и characterization-тестами на <code>FINALIZED</code> и <code>REJECTED / OUT_OF_STOCK</code> (или создайте минимальный scratch-проект). Убедитесь, что рабочее дерево чистое.</li>
+        <li>Создайте <code>REFACTOR_STEP.md</code>: цель одним предложением, safety net (какие тесты/harness), разрешённые файлы, что нельзя менять, стоп-сигналы. Цель — вынести начальную проверку <code>order == null</code> в private helper.</li>
+        <li>Сформулируйте запрос к Claude: только один шаг, не менять public API, статусы, причины и тексты, не редактировать другие файлы, запустить targeted test, остановиться и объяснить при падении. Если Claude Code недоступен, внесите изменение вручную по тем же границам.</li>
+        <li>Запустите точечную проверку и прочитайте <code>git diff</code>. Если появились лишние файлы, переименования или форматирование вне шага — откатите лишнее и сузьте шаг.</li>
+        <li>При желании попросите reviewer-agent или второго человека оценить diff как <code>BEHAVIOR_PRESERVED / BEHAVIOR_CHANGED / INCONCLUSIVE</code>. Сделайте один commit с сообщением вроде <code>refactor(orders): extract finalization validation helper</code>. Не начинайте следующий шаг.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> шаг выполняется вручную с теми же проверками и границами.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Цель шага — одно осмысленное изменение, а не «привести сервис в порядок».</li>
+        <li>Safety net существует и зелёный до и после шага.</li>
+        <li>Запрос к Claude содержит границы, ограничения и условие остановки.</li>
+        <li>Diff не выходит за разрешённый файл/модуль и не меняет public API, статусы и тексты.</li>
+        <li>Точечная проверка запущена; существующий тест не ослаблен.</li>
+        <li>Diff прочитан целиком; лишние правки откатены.</li>
+        <li>Сделан ровно один commit; сообщение объясняет изменение и safety.</li>
+        <li>Следующий шаг не начат без нового плана.</li>
+        <li>Нет реальных секретов и изменений в рабочем проекте.</li>
+        <li>Если Claude Code недоступен, шаг выполнен вручную с теми же проверками и границами.</li>
+      </ul>
+    </section>
+
+    <footer>20 уровень · лекция 4. Маленький шаг, узкая проверка, честный diff, один commit. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level20.lecture04?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
