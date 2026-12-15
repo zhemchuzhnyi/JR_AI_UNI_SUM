@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Архитектурный refactoring и приёмка PR: OrderService и OrderEventPublisher, направление зависимостей, границы refactor, критерии приёмки и понятный PR.">
+  <title>Claude Code — 20 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Лекция 4</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Architecture &amp; PR</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">20 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      Архитектурный refactor — всё ещё refactor: внутреннюю структуру меняем, внешний контракт не трогаем. Хороший PR отвечает на два вопроса: ничего ли не сломали и стало ли реально легче жить с кодом.
+    </div>
+
+    <section>
+      <h2>1. Архитектурный refactor — всё ещё refactor</h2>
+      <p>Правило не меняется, как бы солидно ни звучало слово «архитектурный»: даже архитектурный refactoring остаётся refactoring, пока вы правите внутреннее устройство и не трогаете наблюдаемое снаружи поведение. Весь вопрос — <strong>что увидит внешний потребитель?</strong> А это не только пользователь в браузере. Это REST-клиент, соседний модуль, подписчик на событие, тест, проверяющий публичный контракт, другой сервис, которому приходит ваше сообщение.</p>
+      <p>В Commerce OS вы можете вынести публикацию события из <code>OrderService</code> в отдельный класс, разбить длинный метод, провести границу между бизнес-логикой и инфраструктурой. Но поменяли JSON-ответ контроллера, формат события, тему Kafka, зависимость в <code>build.gradle</code> или бизнес-правило скидки — вышли за пределы задачи.</p>
+      <table>
+        <thead><tr><th>Изменение</th><th>Это refactoring?</th><th>Почему</th></tr></thead>
+        <tbody>
+          <tr><td>Вынести публикацию события в <code>OrderEventPublisher</code></td><td>Да</td><td>Внешний контракт тот же, меняется только структура</td></tr>
+          <tr><td>Переименовать <code>processOrderV2</code> в <code>finalizeOrder</code> внутри модуля</td><td>Да</td><td>Имя стало понятнее, поведение не изменилось</td></tr>
+          <tr><td>Добавить поле в REST-ответ <code>/api/orders/{id}</code></td><td>Нет</td><td>Меняется внешний контракт API</td></tr>
+          <tr><td>Обновить <code>spring-kafka</code> или <code>spring-boot</code></td><td>Нет</td><td>Это уже изменение зависимостей, не refactor</td></tr>
+          <tr><td>Исправить неверное условие скидки</td><td>Нет</td><td>Это bugfix, поведение меняется</td></tr>
+          <tr><td>Переименовать topic <code>orders.finalized</code> в <code>orders.done</code></td><td>Нет</td><td>Внешние подписчики увидят другое поведение</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Архитектурный refactor — не «сделать проект современным», а «сделать одну границу чище, не трогая договорённости с внешним миром».</div>
+    </section>
+
+    <section>
+      <h2>2. Commerce OS: OrderService знает слишком много</h2>
+      <p>Самый понятный способ почувствовать архитектурный refactor — посмотреть на класс, который «вроде работает», но уже похож на сотрудника, выполняющего обязанности пяти отделов сразу. В Commerce OS такой кандидат — <code>OrderService</code>: он и завершает заказ, и сам думает про публикацию события. Внешний flow не трогаем — чистим границу ответственности.</p>
+      <pre><code>import org.springframework.stereotype.Service;
+
+@Service
+public class OrderService {
+    public void completeOrderFinalization(Order order) {
+        order.markFinalized();
+        orderRepository.save(order);
+        kafkaTemplate.send("orders.finalized", new OrderFinalizedEvent(order.getId()));
+        // Бизнес-логика и публикация события смешаны в одном месте
+    }
+}</code></pre>
+      <p>На первый взгляд всё прилично: заказ завершили, сохранили, событие отправили. Но проблема не в том, что код не работает, а в том, что <code>OrderService</code> одновременно знает про состояние заказа, сохранение в репозиторий и механизм доставки события наружу.</p>
+      <p>Более чистая граница — вынести публикацию события в отдельный класс:</p>
+      <pre><code>import org.springframework.stereotype.Component;
+
+@Component
+public class OrderEventPublisher {
+    public void orderFinalized(Order order) {
+        kafkaTemplate.send("orders.finalized", new OrderFinalizedEvent(order.getId()));
+        // Topic и payload остались прежними
+    }
+}</code></pre>
+      <p>Теперь <code>OrderService</code> проще:</p>
+      <pre><code>import org.springframework.stereotype.Service;
+
+@Service
+public class OrderService {
+    public void completeOrderFinalization(Order order) {
+        order.markFinalized();
+        orderRepository.save(order);
+        orderEventPublisher.orderFinalized(order); // Поведение то же, граница чище
+    }
+}</code></pre>
+      <p>Снаружи ничего не поменялось: тот же вызов <code>completeOrderFinalization(order)</code>, то же состояние заказа в базе, то же событие в тот же topic. Но внутри понятнее — <code>OrderService</code> координирует бизнес-действие, <code>OrderEventPublisher</code> отвечает за инфраструктурный побочный эффект.</p>
+      <pre><code>OrderController
+  → OrderService
+      → OrderRepository
+      → OrderEventPublisher
+          → KafkaTemplate</code></pre>
+      <p>Именно так выглядит хороший архитектурный refactor: без апокалипсиса, без «новой платформы», без желания обновить полпроекта. Вы сужаете ответственность каждого элемента — чтобы следующий человек не читал бизнес-сервис с мыслью: «А почему он знает про Kafka?»</p>
+    </section>
+
+    <section>
+      <h2>3. Направление зависимостей без мистики</h2>
+      <p>Фраза «направление зависимостей» звучит академично, будто нужно открыть три книги по архитектуре и одну чашку валерьянки. Магии нет — это ответ на вопрос: <strong>кто о ком знает</strong>. Чем меньше бизнес-логика знает про инфраструктуру, тем проще код читать, тестировать и менять безопасно.</p>
+      <p>В примере <code>OrderService</code> уже перестал напрямую дёргать <code>kafkaTemplate</code>. Но можно шагнуть ещё аккуратнее: зависеть не от низкоуровневой детали, а от понятной границы. Иногда хватает конкретного класса <code>OrderEventPublisher</code>, иногда полезен интерфейс.</p>
+      <pre><code>public interface OrderEvents {
+    void orderFinalized(Order order);
+}</code></pre>
+      <p>Publisher реализует интерфейс:</p>
+      <pre><code>import org.springframework.stereotype.Component;
+
+@Component
+public class OrderEventPublisher implements OrderEvents {
+    @Override
+    public void orderFinalized(Order order) {
+        kafkaTemplate.send("orders.finalized", new OrderFinalizedEvent(order.getId()));
+    }
+}</code></pre>
+      <p><code>OrderService</code> легче тестировать — реальный Kafka-клиент ему больше не нужен даже мысленно. И код лучше выражает намерение: сервис не «работает с Kafka», а «сообщает, что заказ завершён».</p>
+      <pre><code>import static org.mockito.Mockito.verify;
+import org.junit.jupiter.api.Test;
+
+@Test
+void shouldDelegateEventPublication() {
+    service.completeOrderFinalization(order);
+    verify(orderEvents).orderFinalized(order); // Проверяем границу, а не транспорт
+}</code></pre>
+      <p>Safety net из прошлых лекций не выброшен — здесь он особенно нужен. Unit-тест проверяет, что сервис делегирует публикацию. Существующий integration test подтверждает, что внешний flow не сломался: endpoint работает, событие уходит, контракт сохранён.</p>
+      <div class="callout">Не нужно добавлять интерфейс всюду, где мелькает слово «зависимость». Интерфейс — инструмент, а не религия: вводим там, где он делает границу яснее.</div>
+    </section>
+
+    <section>
+      <h2>4. Красная линия: refactor или уже другая задача</h2>
+      <p>Самый опасный момент refactor наступает не в коде, а в голове. Вы вынесли <code>OrderEventPublisher</code>, всё гладко, и тут возникает соблазн: «Раз уж я здесь, давайте заодно обновлю Kafka, переименую topic, поправлю странный <code>if</code> и почищу соседний пакет». Вот в этот момент refactor превращается в подозрительный комбайн из трёх задач.</p>
+      <div class="callout">Если reviewer увидит это в PR, он объяснит одним предложением, что произошло? Если ответ — «тут и refactor, и fix, и чуть-чуть инфраструктуры», пора разделять работу.</div>
+      <table>
+        <thead><tr><th>Что захотелось сделать «заодно»</th><th>Что это на самом деле</th><th>Что делать правильно</th></tr></thead>
+        <tbody>
+          <tr><td>Поменять topic события или его payload</td><td>Изменение внешнего контракта</td><td>Отдельная задача, не refactor</td></tr>
+          <tr><td>Поднять версию <code>spring-kafka</code></td><td>Обновление зависимости</td><td>Отдельный PR</td></tr>
+          <tr><td>Исправить ошибку в условии скидки</td><td>Bugfix</td><td>Отдельный PR с regression check</td></tr>
+          <tr><td>Переименовать поля в REST DTO</td><td>Изменение API</td><td>Отдельная задача</td></tr>
+          <tr><td>Вынести side effect в отдельный collaborator</td><td>Refactor</td><td>Можно делать сейчас</td></tr>
+          <tr><td>Убрать пару посторонних предупреждений в соседнем модуле</td><td>Побочная уборка по соседству</td><td>Не делать в этом PR</td></tr>
+        </tbody>
+      </table>
+      <p>Особенно коварна <strong>скрытая миграция</strong>: вроде почистили архитектуру, но заодно поменяли конфиг, сигнатуру события, формат сериализации или поведение зависимости. Снаружи PR называется refactor, а по факту поведение изменилось. Это ломает главное обещание работы — behavior preserved.</p>
+      <p>Всплыл настоящий bug, dependency upgrade или изменение контракта — останавливаете текущий PR и открываете отдельную задачу. Это способ держать diff понятным, rollback дешёвым, review честным.</p>
+    </section>
+
+    <section>
+      <h2>5. Критерии приёмки для refactor PR</h2>
+      <p>Пока refactor живёт только в голове, он кажется понятным почти всегда. Настоящая проверка начинается, когда PR открывает другой человек — или reviewer-agent из Workflow Kit. Критерии приёмки должны быть приземлёнными: что осталось тем же, что стало лучше, чем это подтверждено.</p>
+      <table>
+        <thead><tr><th>Критерий</th><th>Чем его доказываем</th></tr></thead>
+        <tbody>
+          <tr><td>Внешнее поведение не изменилось</td><td>Integration/API checks зелёные, topic и payload события прежние, публичные сигнатуры не менялись</td></tr>
+          <tr><td>Тесты и локальные проверки зелёные</td><td>Harness из <code>CLAUDE.md</code>: unit, integration, build, lint, type-check, если применимы</td></tr>
+          <tr><td>Diff понятен за один проход</td><td>PR держится вокруг одной идеи и ограниченного набора файлов</td></tr>
+          <tr><td>Сложность стала ниже</td><td>Метод короче, меньше ветвлений, ответственность уже</td></tr>
+          <tr><td>Дублирование стало меньше</td><td>Повторяющийся код вынесен в отдельный collaborator</td></tr>
+          <tr><td>Имена стали яснее</td><td>Новые названия объясняют намерение, а не скрывают его</td></tr>
+          <tr><td>Случайных изменений зависимостей нет</td><td><code>build.gradle</code>, <code>package.json</code>, конфиги зависимостей не тронуты</td></tr>
+          <tr><td>Скрытой миграции нет</td><td>Не менялись версии, транспортные настройки, внешний формат событий и API</td></tr>
+          <tr><td>Нет широкого постороннего cleanup</td><td>В diff нет лавины постороннего форматирования и случайных переименований</td></tr>
+          <tr><td>Откат возможен дешево</td><td>PR можно откатить одним revert без каскада побочных действий</td></tr>
+        </tbody>
+      </table>
+      <p>Критерии проверяют не только безопасность, но и <strong>пользу</strong>. Если diff огромный, а ответственность не стала яснее, reviewer вправе не радоваться. Refactor PR отвечает на два вопроса: ничего ли не сломали и стало ли реально легче жить с кодом дальше.</p>
+      <pre><code>## Цель
+Изолировать публикацию событий из `OrderService`, не меняя внешний контракт сервиса.
+
+## Область изменений
+`OrderService`
+`OrderEventPublisher`
+`OrderServiceTest`
+
+## Что не менялось
+REST `/api/orders/{id}/finalize`
+topic `orders.finalized`
+payload `OrderFinalizedEvent`
+зависимости проекта
+
+## Проверки
+`./gradlew test --tests '*OrdersUnitTest'`
+`./gradlew test --tests '*OrdersIntegrationTest'`</code></pre>
+      <p>Reviewer.md из Workflow Kit может вернуть краткий итог в <code>REVIEW_NOTES.md</code>:</p>
+      <pre><code>Статус: BEHAVIOR_PRESERVED
+Публичные символы: без изменений
+Проверки: OrdersUnitTest, OrdersIntegrationTest
+Риск: низкий</code></pre>
+      <p>Вывод полезен тем, что короткий и проверяемый: контракт на месте, проверки прогнали, изменение обратимое.</p>
+    </section>
+
+    <section>
+      <h2>6. Анатомия понятного refactor PR</h2>
+      <p>Многие проблемы архитектурного refactor возникают не потому, что код плохой, а потому, что PR плохо упакован. Автор знает, что «всего лишь вынес publisher». Reviewer видит три файла, новое имя, старое, пару тестов — и нервничает, не закопали ли под видом cleanup маленькую революцию. Секция <strong>«что не менялось»</strong> успокаивает быстрее всего.</p>
+      <p>Изменение маленькое — один commit; шагов два — они отдельно обратимы, но живут в одном PR, а не размазываются по истории как сериал на шесть сезонов.</p>
+      <ul>
+        <li><strong>Harness</strong> даёт техническое доказательство.</li>
+        <li><strong>Lightweight characterization и integration tests</strong> страхуют поведение.</li>
+        <li><strong>Incremental loop</strong> защищает от broad rewrite.</li>
+        <li><strong>Критерии приёмки</strong> превращают всё это в PR, который не требует от reviewer телепатии.</li>
+      </ul>
+      <div class="callout">Внятный refactor PR: business service больше не знает о Kafka напрямую, REST не изменился, event не изменился, тесты зелёные, откат дешёвый.</div>
+      <p>Это не эффектное «перерождение архитектуры», а спокойное, точное и обратимое улучшение системы — иногда это ценнее всего остального, потому что именно так код становится лучше без лишней драмы.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Архитектурный refactor — всё ещё refactor: внутреннюю структуру меняем, наблюдаемое поведение не трогаем.</li>
+        <li>Внешний потребитель — не только браузер: REST-клиент, соседний модуль, подписчик, тест, другой сервис.</li>
+        <li>Вынос публикации события в <code>OrderEventPublisher</code> — refactor, если topic, payload и вызов сервиса прежние.</li>
+        <li>Изменение REST-ответа, topic, payload, зависимости или условия скидки — уже не refactor.</li>
+        <li><code>OrderService</code> не должен одновременно знать бизнес-правило, репозиторий и Kafka.</li>
+        <li>Направление зависимостей — ответ на вопрос «кто о ком знает».</li>
+        <li>Интерфейс <code>OrderEvents</code> полезен, когда делает границу яснее, а не ради архитектурной религии.</li>
+        <li>Unit-тест может проверять делегирование события; integration test — сохранение внешнего flow.</li>
+        <li>Красная линия: изменения topic, payload, зависимостей, DTO, bugfix и cleanup «заодно» — отдельные задачи.</li>
+        <li>Скрытая миграция под видом refactor ломает обещание behavior preserved.</li>
+        <li>Критерии приёмки проверяют и безопасность, и пользу: проще ли стало жить с кодом.</li>
+        <li>В PR description явно пишут «Цель», «Область изменений», «Что не менялось», «Проверки».</li>
+        <li>Reviewer итог: <code>BEHAVIOR_PRESERVED</code>, публичные символы, проверки, риск.</li>
+        <li>Понятный refactor PR держится вокруг одной идеи и ограниченного набора файлов.</li>
+        <li>Секция «что не менялось» успокаивает reviewer быстрее всего.</li>
+        <li>Хороший архитектурный refactor — спокойное, точное и обратимое улучшение, а не «перерождение архитектуры».</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> оформить архитектурный refactor-план и приёмку PR для выноса публикации события из <code>OrderService</code>, не меняя внешний контракт.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте <code>ARCHITECTURE_SCOPE.md</code> для вымышленного <code>OrderService.completeOrderFinalization(order)</code>, который сохраняет заказ и отправляет событие в Kafka. Не используйте рабочий проект.</li>
+        <li>Разделите observable contract и внутреннюю структуру: с одной стороны REST endpoint, состояние заказа в БД, topic <code>orders.finalized</code>, payload <code>OrderFinalizedEvent</code>, публичные сигнатуры; с другой — новый класс <code>OrderEventPublisher</code>, возможный интерфейс <code>OrderEvents</code>, разбиение метода.</li>
+        <li>Нарисуйте направление зависимостей до и после: <code>OrderController → OrderService → OrderRepository / OrderEvents → OrderEventPublisher → KafkaTemplate</code>. Решите, нужен ли интерфейс или достаточно конкретного класса, и объясните почему.</li>
+        <li>Классифицируйте 6 «заодно»-изменений: вынести publisher; переименовать внутренний метод; поменять topic; обновить <code>spring-kafka</code>; исправить скидку; убрать форматирование в соседнем модуле. Для каждого: refactor / отдельная задача и почему.</li>
+        <li>Напишите <code>REFACTOR_PR_DESCRIPTION.md</code> с секциями «Цель», «Область изменений», «Что не менялось», «Проверки», «Критерии приёмки». Добавьте <code>REVIEW_NOTES.md</code> с итогом <code>BEHAVIOR_PRESERVED</code> и списком проверок. Если используете Claude Code, попросите reviewer-agent проверить PR по критериям приёмки без редактирования кода.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> PR description и review составляются вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>ARCHITECTURE_SCOPE.md</code> внешнее поведение и внутренняя структура разделены.</li>
+        <li>Направление зависимостей показывает, что бизнес-сервис не знает про Kafka напрямую.</li>
+        <li>Интерфейс введён только там, где объяснимо делает границу яснее.</li>
+        <li>Каждое «заодно»-изменение классифицировано; изменения контракта и зависимостей вынесены отдельно.</li>
+        <li>В PR description есть «Что не менялось» и конкретные проверки.</li>
+        <li>Критерии приёмки покрывают безопасность и пользу, а не только зелёные тесты.</li>
+        <li><code>REVIEW_NOTES.md</code> содержит verdict, публичные символы, проверки и риск.</li>
+        <li>Нет скрытой миграции, изменения topic/payload или зависимостей.</li>
+        <li>Нет реальных секретов и изменений в рабочем проекте.</li>
+        <li>Если Claude Code недоступен, PR description и review составлены вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>20 уровень · лекция 5. Архитектурный refactor: одна граница чище, контракт прежний, откат дешёвый. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level20.lecture05?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

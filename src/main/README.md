@@ -438,6 +438,9 @@ src/main/
       lecture4/
         summary.txt
         index.html
+      lecture5/
+        summary.txt
+        index.html
     practice/
       summary.txt
       index.html

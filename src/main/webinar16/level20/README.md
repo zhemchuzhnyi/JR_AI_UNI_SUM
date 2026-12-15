@@ -6,6 +6,7 @@
 - [Лекция 2 — Refactoring и behavior preservation](lecture2/index.html)
 - [Лекция 3 — Lightweight characterization](lecture3/index.html)
 - [Лекция 4 — Safe incremental refactoring loop](lecture4/index.html)
+- [Лекция 5 — Архитектурный refactoring и приёмка PR](lecture5/index.html)
 
 ## Дополнительно
 
