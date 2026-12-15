@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lightweight characterization: локальные checks перед refactor, observable behavior, два сценария finalizeOrder, запрос к Claude без права менять код и границы приёма.">
+  <title>Claude Code — 20 уровень, лекция 3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture2/index.html" style="color:#f5a66b;text-decoration:none;">← Лекция 2</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Characterization</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">20 уровень · лекция 3</div>
+    </header>
+
+    <div class="lead">
+      Lightweight characterization — снимок наблюдаемого поведения перед локальным refactor. Не доказательство правильности, а 1–2 узких маяка, которые не дают refactor тихо изменить важный исход.
+    </div>
+
+    <section>
+      <h2>1. Перед refactor нужны отдельные проверки</h2>
+      <p>На бумаге всё выглядит просто: у вас уже есть тесты, значит можно рефакторить. На практике всё веселее. «Есть тесты — рефакторить безопасно» часто врёт. Тесты бывают слишком широкими, хрупкими или смотрят не туда: гоняют весь сценарий checkout, а вам нужно вынуть один кусок логики из <code>OrderService.finalizeOrder</code>. Формально страховка есть. По факту — мелким шрифтом.</p>
+      <p>Особенно это заметно в Commerce OS на сервисных методах, которые давно живут и постепенно обрастают условиями. <code>finalizeOrder</code> проверяет оплату, наличие товара, формирует результат. Хочется почистить: убрать вложенные <code>if</code>, вынести валидацию в private helper, переименовать нечитаемое. Но полный integration-тест слишком груб — скажет «зелёное» или «упало» и не даст уверенности, что поведение узкой ветки не сдвинулось на полсантиметра в сторону.</p>
+      <p>Именно здесь появляется <strong>lightweight characterization</strong> — прицельная проверка: «Вот это поведение функция демонстрирует сейчас. Давайте сначала зафиксируем его честно, а форму кода улучшим потом». Не замена harness и не замена test strategy.</p>
+      <div class="callout">Скромно — и убирает истории вида «я всего лишь вынес проверку в helper, а почему отказ по stock теперь обрабатывается иначе — узнаем завтра утром».</div>
+    </section>
+
+    <section>
+      <h2>2. Что фиксирует characterization-тест</h2>
+      <p>Characterization test фиксирует, <strong>что система делает сейчас</strong> в конкретном наблюдаемом сценарии. Не «поведение идеальное и одобрено всеми на планете», а «на текущем коде при таких входных данных — такой результат».</p>
+      <p>Удобная аналогия — фотография. Regression test — охранник: не пускает известный баг обратно. Contract/unit-тест — спецификация: проверяет поведение по договорённости. Characterization — снимок перед ремонтом. Вы ещё не спорите, красивы ли обои. Вы фиксируете, как комната выглядела, пока не начали двигать мебель.</p>
+      <table>
+        <thead><tr><th>Вид проверки</th><th>Главный вопрос</th><th>Что даёт</th><th>Чего не доказывает</th></tr></thead>
+        <tbody>
+          <tr><td>Contract / обычный unit-тест</td><td>«Как функция должна работать?»</td><td>Проверку согласованного поведения</td><td>Что текущая legacy-реализация вообще этому соответствует</td></tr>
+          <tr><td>Regression test</td><td>«Не вернулся ли известный баг?»</td><td>Защиту от повторения конкретной ошибки</td><td>Что остальное поведение не изменилось</td></tr>
+          <tr><td>Lightweight characterization</td><td>«Что код делает сейчас в этом узком сценарии?»</td><td>Локальную страховку перед refactor</td><td>Что текущее поведение правильно с точки зрения бизнеса</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">Если во время refactor вы понимаете, что текущее поведение неправильное, — это не повод «заодно исправить». Это bugfix- или feature-задача.</div>
+    </section>
+
+    <section>
+      <h2>3. Сначала наблюдаемое поведение, потом check</h2>
+      <p>Самая частая ошибка — попросить Claude Code «напиши characterization tests», не определив, что именно вы защищаете. Прилетит набор приличных тестов, половина которых проверяет внутренности. А нужен <strong>externally visible behavior</strong> — то, что видит внешний потребитель метода. Для локального refactor его удобно записать коротким планом:</p>
+      <pre><code>Behavior X: оплаченный заказ при наличии товара получает FINALIZED
+Behavior Y: оплаченный заказ при stock = 0 получает REJECTED / OUT_OF_STOCK
+Check: два unit-теста в OrdersUnitTest
+Out of scope: менять контракт метода, тексты ошибок, правила stock</code></pre>
+      <p>Принцип: сначала словами называете поведение, потом подбираете check. Иначе тест диктует, что важно, а решать должен человек. Claude помогает — но не назначается начальником смысла.</p>
+      <table>
+        <thead><tr><th>Имеет смысл фиксировать</th><th>Лучше не фиксировать</th></tr></thead>
+        <tbody>
+          <tr><td>статус результата, код причины, наблюдаемый побочный эффект, внешний ответ метода</td><td>имя private helper, значение локальной переменной, количество вызовов внутреннего метода, порядок мелких шагов внутри реализации</td></tr>
+        </tbody>
+      </table>
+      <p>Если вы рефакторите <code>finalizeOrder</code>, вас интересует, вернул ли метод <code>FINALIZED</code> или <code>REJECTED</code>, а не то, вызвался ли <code>validateRefundEligibility</code> ровно один раз. Helper завтра станет двумя или исчезнет. Observable behavior при хорошем refactor не меняется.</p>
+    </section>
+
+    <section>
+      <h2>4. Commerce OS: два сценария finalizeOrder</h2>
+      <p>В Commerce OS вы выносите часть логики <code>OrderService.finalizeOrder</code> в читаемый helper. Перед этим фиксируете два сценария: «оплаченный заказ с товаром проходит» и «оплаченный заказ без остатка отклоняется по причине <code>OUT_OF_STOCK</code>». Малый объём принципиален: не энциклопедия на 27 кейсов, а два честных маяка.</p>
+      <pre><code>import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@Test
+void finalizeOrderReturnsFinalizedForPaidInStockOrder() {
+    OrderResult result = orderService.finalizeOrder(paidInStockOrder());
+
+    assertEquals(OrderStatus.FINALIZED, result.status());
+    assertEquals("Заказ подтвержден", result.message());
+}</code></pre>
+      <p>Тест проверяет то, что видит внешний код: статус и сообщение. Не какой helper сработал и как разложен <code>if</code>. Для характеризации это и нужно.</p>
+      <pre><code>import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+@Test
+void finalizeOrderRejectsOrderWhenStockIsZero() {
+    OrderResult result = orderService.finalizeOrder(paidOrderWithZeroStock());
+
+    assertEquals(OrderStatus.REJECTED, result.status());
+    assertEquals("OUT_OF_STOCK", result.reason());
+}</code></pre>
+      <p>Если оба теста зелёные на текущем коде, у вас есть минимальная safety net для этой функции. Она не доказывает, что вся логика заказов прекрасна, и не заменяет integration-тесты на checkout. Задача одна: не дать refactor тихо изменить два наблюдаемых исхода, которые вы обещали сохранить.</p>
+      <p>Если в проекте принят другой стиль тестов — например, AssertJ вместо <code>assertEquals</code>, — следуйте стилю проекта. Мы боремся не за красоту синтаксиса, а за ясность намерения.</p>
+      <div class="callout">Когда маяки зелёные, safety net перестаёт быть абстракцией: следующий refactor делается под их защитой и гоняется вместе с existing harness.</div>
+    </section>
+
+    <section>
+      <h2>5. Как просить Claude, не отдавая ему решение</h2>
+      <p>Claude Code удобен: быстро предложит 1–2 characterization tests, найдёт похожие паттерны, подскажет factory-методы и test fixtures. Но ему нужна рамка. «Напиши тесты перед refactor» — и он пойдёт широко, щедро и местами творчески. А нужно узко и строго.</p>
+      <pre><code>Before refactoring OrderService.finalizeOrder, propose 1-2 lightweight
+characterization tests for current observable behavior.
+Фокус:
+- paid + in-stock -&gt; FINALIZED
+- paid + stock=0 -&gt; REJECTED / OUT_OF_STOCK
+Do not modify production code yet.
+Do not assume this behavior is correct.</code></pre>
+      <p>Две фразы здесь особенно важны:</p>
+      <ul>
+        <li><strong>Do not modify production code yet</strong> — пока только фиксируем поведение;</li>
+        <li><strong>Do not assume this behavior is correct</strong> — защита от путаницы characterization с contract test.</li>
+      </ul>
+      <p>Claude не «улучшает смысл» — он фиксирует факт.</p>
+      <p>Дальше вступает человеческий review. Даже если тесты предложил tester-agent из Workflow Kit, вы открываете assertions и читаете их глазами. Вопрос простой: тест проверяет наблюдаемое поведение или внутреннюю механику? «Проверим, что вызвался private helper», «сравним внутреннее поле» — не тот тест перед refactor.</p>
+      <pre><code>Наблюдаемое поведение зафиксировано:
+- paid + in-stock -&gt; FINALIZED
+- paid + stock=0 -&gt; REJECTED / OUT_OF_STOCK
+We do not claim this behavior is correct.
+Purpose: protect a local refactor in OrderService.finalizeOrder.</code></pre>
+      <p>Такая пометка кажется бюрократией ровно до момента, когда на ревью спрашивают: «Почему мы закрепили именно это поведение?» Вместо философского разговора — честный ответ: «Не потому, что это священная истина. Потому, что мы защищаем локальный behavior-preserving refactor».</p>
+    </section>
+
+    <section>
+      <h2>6. Что делать, когда проверки позеленели</h2>
+      <p>Когда маленькие characterization tests прошли на текущем коде, можно рефакторить не вслепую. Но легко сорваться в «раз всё зелёное, давайте заодно ещё вот это подправим». Маленькая проверка даёт небольшой кредит доверия, а не ипотеку на переписывание половины сервиса.</p>
+      <pre><code>Выбрали 1-2 observable сценария
+  → добавили lightweight checks
+  → прогнали их на текущем коде
+  → сделали один маленький refactor
+  → запустили targeted checks и harness
+  → поведение сохранилось?
+       да → коммит
+       нет → стоп, откат или отдельная bug/feature-задача</code></pre>
+      <p>Ключевое правило: если после refactor характеристический тест упал, действие по умолчанию — <strong>остановиться, а не «чуть ослабить assert»</strong>. Ослабление теста — скользкая дорожка. Пять минут назад вы сами решили сохранить этот observable outcome. Изменился — сначала признайте, потом разбирайтесь, было ли изменение допустимым.</p>
+      <p>Ещё одна ловушка: во время refactor вы натыкаетесь на настоящий баг. Claude Code провоцирует на героизм: «О, я же рядом, сейчас поправлю». Не надо. Настоящий баг заслуживает своего regression test и отдельной задачи. Иначе behavior-preserving change превращается в смесь refactor, bugfix и маленькой внутренней революции.</p>
+    </section>
+
+    <section>
+      <h2>7. Где приём перестаёт работать</h2>
+      <p>Легко влюбиться в приём и применять его ко всему подряд. Но граница чёткая: он работает <strong>на одной функции, одном узком flow, одной-двух проверках</strong>. Прикрываете им крупный сервис с очередями, базой, письмами и тремя интеграциями — и он перестаёт быть лёгким и честным. Начинается либо лавина тестов, либо ложное чувство безопасности.</p>
+      <table>
+        <thead><tr><th>Ситуация</th><th>Lightweight characterization подходит?</th></tr></thead>
+        <tbody>
+          <tr><td>Один метод, два понятных исхода, локальный refactor</td><td>Да</td></tr>
+          <tr><td>Один сервисный flow, где нужен один граничный случай и один основной сценарий</td><td>Да, если границы узкие</td></tr>
+          <tr><td>Большой модуль с несколькими интеграциями и побочными эффектами</td><td>Скорее нет</td></tr>
+          <tr><td>Refactor затрагивает несколько пакетов и внешний контракт</td><td>Нет, нужно сужать задачу</td></tr>
+          <tr><td>Вы хотите «заодно» поменять бизнес-правило</td><td>Нет, это уже не characterization для refactor</td></tr>
+        </tbody>
+      </table>
+      <p>Если страшно трогать код без пяти дополнительных проверок, это не повод писать ещё пять «маленьких» тестов и звать всё lightweight. Это сигнал: либо refactor слишком широкий, либо safety net должна быть глубже.</p>
+      <div class="callout">Lightweight characterization честно закрывает дыру между «у нас есть общий harness» и «мы хотим безопасно почистить вот этот кусок метода».</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>«Есть тесты — рефакторить безопасно» часто врёт: общие тесты могут не видеть узкую ветку.</li>
+        <li>Lightweight characterization фиксирует, что код делает сейчас в узком наблюдаемом сценарии.</li>
+        <li>Characterization — снимок перед ремонтом, а не доказательство правильности поведения.</li>
+        <li>Contract/unit-тест проверяет, как должно быть; characterization — как есть.</li>
+        <li>Regression test защищает от известного бага; characterization — локальный refactor.</li>
+        <li>Сначала называете observable behavior, потом пишете check.</li>
+        <li>Фиксировать: статус, причину, внешний ответ, побочный эффект.</li>
+        <li>Не фиксировать: private helper, локальные переменные, число вызовов внутренних методов.</li>
+        <li>В Commerce OS достаточно двух маяков: FINALIZED для paid+in-stock и REJECTED/OUT_OF_STOCK для stock=0.</li>
+        <li>Не нужно 27 кейсов; 1–2 узких сценария — это lightweight.</li>
+        <li>Запрос к Claude: 1–2 теста, не менять production code, не считать текущее поведение правильным.</li>
+        <li>Assertions characterization-тестов проверяет человек.</li>
+        <li>Если поведение кажется неправильным — это bugfix/feature, а не refactor.</li>
+        <li>После зелёных checks делайте один маленький refactor и запускайте targeted checks.</li>
+        <li>Упал характеристический тест — остановитесь, не ослабляйте assert.</li>
+        <li>Найденный баг выносится отдельно со своим regression test.</li>
+        <li>Приём работает для одного метода/узкого flow, а не для большого модуля с интеграциями.</li>
+        <li>Большой refactor требует более глубокой safety net или сужения задачи.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> подготовить 1–2 lightweight characterization tests для локального refactor-шага и убедиться, что они фиксируют наблюдаемое поведение, а не внутреннюю реализацию.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте <code>finalize-order.mjs</code> с функцией <code>finalizeOrder(order)</code>, возвращающей <code>FINALIZED</code> для оплаченного заказа с остатком и <code>REJECTED / OUT_OF_STOCK</code> при нулевом остатке. Добавьте простой существующий тест и зафиксируйте baseline. Не используйте рабочий проект.</li>
+        <li>Создайте <code>CHARACTERIZATION.md</code> с планом: Behavior X, Behavior Y, Check, Out of scope. Отдельно перечислите, что относится к observable behavior, а что — к внутренней структуре.</li>
+        <li>Напишите два characterization-теста на текущее поведение. Они должны проверять статус, причину/сообщение и побочный эффект, а не вызов private helper или локальную переменную. Запустите их на текущем коде — оба должны быть зелёными.</li>
+        <li>Сформулируйте запрос к Claude: предложить 1–2 lightweight characterization tests по этим сценариям, не менять production code, не предполагать, что поведение правильно. Если Claude Code недоступен, напишите тесты вручную. Проверьте assertions глазами.</li>
+        <li>Сделайте один маленький refactor: вынесите проверку в приватный helper, не меняя контракт. Запустите characterization-тесты и существующий harness. Если тест упал — остановитесь и не ослабляйте assert. Добавьте в PR-заметку фразу: «We do not claim this behavior is correct; purpose is to protect a local refactor».</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или Node недоступны:</strong> characterization-тесты и refactor выполняются вручную по тем же критериям.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>CHARACTERIZATION.md</code> есть 1–2 узких observable-сценария и Out of scope.</li>
+        <li>Characterization-тесты зелёные на текущем коде до refactor.</li>
+        <li>Assertions проверяют внешний результат, а не private helper и не внутренние вызовы.</li>
+        <li>Запрос к Claude содержит запрет менять production code и не считать поведение правильным.</li>
+        <li>После refactor те же тесты и harness остаются зелёными.</li>
+        <li>При падении теста assert не ослаблен; шаг остановлен.</li>
+        <li>В заметке явно сказано, что characterization не доказывает правильность поведения.</li>
+        <li>Production-код не содержит реальных секретов; рабочего проекта изменения не касаются.</li>
+        <li>Если Claude Code или Node недоступны, characterization-тесты и refactor выполнены вручную по тем же критериям.</li>
+      </ul>
+    </section>
+
+    <footer>20 уровень · лекция 3. Снимок наблюдаемого поведения перед локальным refactor. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level20.lecture03?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
