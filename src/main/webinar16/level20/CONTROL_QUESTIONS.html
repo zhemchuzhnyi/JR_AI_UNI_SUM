@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Уровень 20 — контрольные вопросы по verification harness, refactoring, characterization, safe incremental loop и приёмке PR.">
+  <title>Уровень 20 — контрольные вопросы — Claude Code</title>
+  <style>
+    :root { color-scheme: dark; --bg:#111318; --panel:#1a1e26; --text:#f1f2f4; --muted:#a5adba; --accent:#f5a66b; --line:#303642; --green:#a8d8a0; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(ellipse at 85% 0,#33261f 0,transparent 34rem),var(--bg); color:var(--text); font:16px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(920px,calc(100% - 36px)); margin:0 auto; padding:48px 0 80px; }
+    h1 { margin:18px 0 22px; font-size:clamp(2rem,6vw,3.4rem); line-height:1.08; letter-spacing:-.04em; }
+    h2 { margin:38px 0 14px; padding-top:18px; border-top:1px solid var(--line); font-size:1.35rem; }
+    p { margin:12px 0; }
+    ol, ul { margin:10px 0; padding-left:1.5rem; }
+    li { margin:10px 0; }
+    strong { color:#fff; }
+    code { color:var(--green); }
+    a { color:var(--accent); }
+    footer { margin-top:40px; color:var(--muted); font-size:.9rem; }
+    @media (max-width:620px) { main { padding-top:30px; } h1 { font-size:2rem; } }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
+      <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a>
+      <a href="lecture5/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 5</a>
+    </nav>
+    <h1>Уровень 20 — контрольные вопросы</h1>
+    <p>Контрольный блок по 5 лекциям уровня 20: 30 открытых вопросов с короткими ответами и ссылками на конспекты. 25 базовых покрывают verification harness, behavior preservation, characterization, safe incremental loop и архитектурный refactoring, 5 прикладных — baseline/typecheck, golden master, падение теста, скрытую миграцию и финальное evidence.</p>
+
+<h2>Лекция 1 — Verification harness: сенсоры</h2>
+<ol start="1">
+  <li><strong>Что в лекции называется verification harness?</strong><br>
+    Набор локальных повторяемых проверок с быстрой обратной связью по ходу работы: formatter, linter, type-check, build, unit/integration tests, coverage, static analysis, security scan и code intelligence. Это приборная панель автора, а не quality gate.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Что такое deterministic sensor?</strong><br>
+    Проверка, которая на одном и том же коде даёт один и тот же результат. Нестабильный тест, который то зелёный, то красный без изменений, — не датчик; «мне кажется, стало чище» — тоже не датчик.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Какой датчик harness работает до первого редактирования?</strong><br>
+    Code intelligence: поиск ссылок, иерархия вызовов, навигация по символам и диагностика language server. Он помогает заранее увидеть usages, связанные тесты, публичные контракты и blast radius.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Чем локальный harness отличается от quality gate?</strong><br>
+    Harness даёт быструю обратную связь автору во время работы, может быть частичным и точечным, используется до/во время/после изменений. Quality gate обязателен и фиксирован, работает на границе merge/release и решает, можно ли двигать изменение дальше.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Зачем снимать baseline до Edit и что делать, если проверка не запускалась?</strong><br>
+    Baseline отделяет новый failure от старого шума и позволяет сравнивать delta. Pre-existing failures записывают отдельно. Если baseline или нужный signal отсутствует, verdict — INCONCLUSIVE, а не safe. При tests PASS и typecheck FAIL правильный ход — inspect.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+</ol>
+
+<h2>Лекция 2 — Refactoring и behavior preservation</h2>
+<ol start="6">
+  <li><strong>Как лекция определяет refactoring?</strong><br>
+    Structural change without behavior change: меняем внутреннюю структуру, но не внешний контракт. Внешний потребитель не должен заметить разницы; иначе это уже bugfix, feature, migration или rewrite.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Что относится к внешне наблюдаемому поведению, а что — к внутренней структуре?</strong><br>
+    Наблюдаемое: HTTP-статус и JSON, публичный контракт/типы, записи в БД, события, текст ошибки клиенту, порядок побочных эффектов. Внутреннее: private helper, имена локальных переменных, разбиение метода, перестановка внутренних строк без изменения результата.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>К какой категории относится «заодно исправил старый баг во время refactor»?</strong><br>
+    К bugfix, а не к refactor: поведение изменилось. Исправление нужно вынести в отдельную задачу/PR с regression-тестом, чтобы refactor оставался behavior-preserving.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Почему контракт шире return value?</strong><br>
+    Одинаковый return value не гарантирует сохранение public type, порядка side effects, числа внешних вызовов и operational signals. Деталь становится observable, когда у неё есть consumer: другие модули, API-клиенты, БД, очередь, поддержка.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+  <li><strong>Как формулируется узкий запрос к Claude на refactor-шаг?</strong><br>
+    Сначала можно попросить только найти кандидатов и классифицировать их без изменений. Затем — один шаг с границами: не менять API, статусы, тексты и зависимости; не выходить за разрешённые файлы; при обнаружении bugfix opportunity остановиться и описать отдельно.<br>
+    → <a href="lecture2/index.html">Лекция 2</a>
+  </li>
+</ol>
+
+<h2>Лекция 3 — Lightweight characterization</h2>
+<ol start="11">
+  <li><strong>Что фиксирует lightweight characterization test?</strong><br>
+    Что код делает сейчас в конкретном наблюдаемом сценарии, а не каким поведение должно быть. Обычно это 1–2 теста, зелёных на текущем коде до production Edit; они дают локальную страховку перед refactor.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Какие две фразы лекция рекомендует включать в запрос к Claude перед characterization?</strong><br>
+    «Do not modify production code yet» — пока только фиксируем поведение; «Do not assume this behavior is correct» — characterization не объявляет текущее поведение правильным.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что characterization-тест должен проверять, а что фиксировать не стоит?</strong><br>
+    Проверять: статус результата, код причины, сообщение, наблюдаемый побочный эффект, внешний ответ. Не фиксировать: имя private helper, локальную переменную, число вызовов внутреннего метода, порядок мелких шагов реализации.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Что такое golden master и как поступать с подозрительным значением?</strong><br>
+    Golden master сохраняет текущее поведение, включая странности, но не доказывает правильность. Подозрительное значение вроде feeCents: 12900 помечают uncertainty и не исправляют внутри refactor; подтверждённый defect получает отдельный bugfix с regression-тестом.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>Где lightweight characterization перестаёт работать?</strong><br>
+    Когда задача шире одного метода/узкого flow: большой модуль с интеграциями и побочными эффектами, несколько пакетов, изменение внешнего контракта или желание заодно поменять бизнес-правило. Тогда нужно сузить refactor или строить более глубокую safety net.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+</ol>
+
+<h2>Лекция 4 — Safe incremental refactoring loop</h2>
+<ol start="16">
+  <li><strong>Из каких шагов состоит safe incremental refactoring loop?</strong><br>
+    Маленькая цель → safety net → минимальное изменение → точечная проверка → просмотр diff → один commit. Затем вопрос: нужен ли ещё шаг; если нет — стоп.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Чем заканчивается один шаг цикла и почему?</strong><br>
+    Одним commit. Это граница смысла: одна трансформация, которую можно отдельно понять и откатить. После commit шаг заканчивается; следующий начинается с нового маленького плана.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Какая реакция по умолчанию, если после refactor существующий тест упал?</strong><br>
+    Остановиться и разобраться, не меняя и не ослабляя тест. Проверить, не изменилось ли поведение; при необходимости откатить шаг. Refactor проходит на старых тестах; вторая неудачная попытка или непонятный diff — сигнал к rollback и диагностике.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Чем отличаются три green-кейса A/B/C?</strong><br>
+    A — тесты и typecheck зелёные, изменены 2 файла, helper извлечён без изменения public type → commit. B — checks зелёные, но 9 файлов, переименованы DTO → reject из-за scope. C — tests PASS, typecheck не запускался → INCONCLUSIVE: отсутствующий signal не зелёный.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>Какие hooks и проверки рекомендуются в safe loop?</strong><br>
+    PostToolUse с matcher Edit|Write для formatter/lint; Stop hook для typecheck, чтобы Claude не завершил ход с красным typecheck. Полный suite может быть слишком медленным для каждого Edit; после последнего шага запускаются broader relevant checks.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+</ol>
+
+<h2>Лекция 5 — Архитектурный refactoring и приёмка PR</h2>
+<ol start="21">
+  <li><strong>Остаётся ли архитектурный refactor refactoring?</strong><br>
+    Да, пока не меняется наблюдаемое поведение. Вынос публикации события в OrderEventPublisher — refactor; изменение REST-ответа, topic, payload, зависимости или бизнес-правила — уже не refactor.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Почему OrderService «знает слишком много» и как это исправить?</strong><br>
+    Он одновременно держит бизнес-правило, сохранение в репозиторий и отправку события в Kafka. Публикацию выносят в OrderEventPublisher, сохраняя тот же topic, payload и вызов completeOrderFinalization; бизнес-сервис перестаёт знать про Kafka напрямую.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Когда полезен интерфейс OrderEvents и что проверяет unit-тест?</strong><br>
+    Интерфейс полезен, когда делает границу бизнес-логики и инфраструктуры яснее; вводить его всюду ради религии не нужно. Unit-тест проверяет, что OrderService делегирует событие границе OrderEvents, а integration test — что внешний flow и контракт сохранены.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Почему скрытая миграция внутри refactor PR опасна?</strong><br>
+    Она ломает обещание behavior preserved: под видом уборки меняются зависимости, конфиг, сериализация, topic или API. Reviewer оценивает PR как безопасный cleanup, а риск и сложность отката растут. Такие изменения выносят в отдельные задачи.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Что должно быть в критериях приёмки и финальном evidence refactor PR?</strong><br>
+    Критерии: внешнее поведение сохранено, public type/проверки зелёные, diff понятен, сложность ниже, зависимостей и скрытой миграции нет, откат дешёвый. Финальная карточка: structural goal, preserved behavior, not proven, evidence и decision; verdicts — BEHAVIOR_PRESERVED / BEHAVIOR_CHANGED / INCONCLUSIVE.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+
+<h2>Прикладные сценарии</h2>
+<ol start="26">
+  <li><strong>Tests возвращают 12 passed, а typecheck падает с TS2339. Что делать?</strong><br>
+    Не считать изменение safe: оба сигнала правдивы, typecheck поймал нарушение public type. Выбрать inspect — найти, почему structural step изменил public type; не продолжать continue поверх неизвестного diff. Rollback допустим, если scope уже потерян.<br>
+    → <a href="lecture1/index.html">Лекция 1</a>
+  </li>
+  <li><strong>Characterization зафиксировал feeCents: 12900, хотя product owner ожидал 11900. Что делать?</strong><br>
+    Пометить значение как uncertainty в CHARACTERIZATION.md и не исправлять внутри refactor. Если дефект подтверждён — отдельная bugfix-задача с regression-тестом. Golden master сохраняет текущее поведение, но не доказывает его правильность.<br>
+    → <a href="lecture3/index.html">Лекция 3</a>
+  </li>
+  <li><strong>После refactor упал существующий тест, и агент предлагает подправить ожидание, чтобы стало зелёным. Что делать?</strong><br>
+    Отклонить правку теста: рефакторинг должен сохранять поведение. Остановиться, разобраться, не изменилось ли поведение; при необходимости откатить шаг. Ослабление assert — скользкая дорожка.<br>
+    → <a href="lecture4/index.html">Лекция 4</a>
+  </li>
+  <li><strong>В refactor PR вместе с выносом publisher поменяли topic события и обновили spring-kafka. Все checks зелёные. Что делать?</strong><br>
+    Это reject/разделение задач: изменение topic — внешний контракт, обновление зависимости — migration. Такой PR нарушает behavior preserved и содержит скрытую миграцию; вынести изменения в отдельные PR, оставить только behavior-preserving шаг.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+  <li><strong>Можно ли написать в финальном отчёте «safe refactor» без других деталей?</strong><br>
+    Нет. Нужна ограниченная карточка: structural goal, preserved behavior, NOT PROVEN, baseline/after evidence, diff/map и decision. «Safe» — не свойство ответа Claude, а утверждение в пределах доказанного claim; при отсутствии signal verdict — INCONCLUSIVE.<br>
+    → <a href="lecture5/index.html">Лекция 5</a>
+  </li>
+</ol>
+
+<h2>Статус</h2>
+<ul>
+  <li>30 вопросов покрывают все 5 лекций уровня 20 и практику DeliveryQuoteService.</li>
+  <li>Вопросы синхронизированы с презентацией вебинара 16.</li>
+  <li>Практика вебинара: <a href="../practice/index.html">DeliveryQuoteService</a>.</li>
+  <li>Аудит покрытия: <a href="../COVERAGE.md">COVERAGE.md</a>.</li>
+  <li>При изменении лекций этот файл нужно обновлять вместе с ними.</li>
+</ul>
+    <footer>Уровень 20 · Claude Code · контрольные вопросы</footer>
+  </main>
+</body>
+</html>

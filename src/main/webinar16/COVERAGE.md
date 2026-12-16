@@ -37,6 +37,7 @@
 | Verdicts `BEHAVIOR_PRESERVED`, `BEHAVIOR_CHANGED`, `INCONCLUSIVE` | Лекции 4, 5; практика | Покрыто |
 | Финал: evidence вместо слова `safe` | Лекция 5; практика | Покрыто |
 | Практика DeliveryQuoteService | `webinar16/practice/` | Покрыто |
+| Контрольные вопросы по уровню 20 | `level20/CONTROL_QUESTIONS.html` | Покрыто |
 
 ## Что добавлено при синхронизации
 
@@ -48,6 +49,7 @@
 - **Лекция 4** — hooks `PostToolUse`/`Stop`, временный checkpoint и broader checks, evidence из commands/outputs/diff, три green-кейса A/B/C.
 - **Лекция 5** — финальная карточка evidence с `NOT PROVEN`, claim limits критериев приёмки, adapter evidence, verdicts и `INCONCLUSIVE`.
 - **Практика** — capstone DeliveryQuoteService с harness map, baseline, impact map, observable contract, characterization, safe step и final evidence.
+- **Контрольные вопросы** — 30 открытых вопросов: 25 базовых по лекциям и 5 прикладных сценариев.
 
 ## Проверка практики
 
@@ -78,6 +80,7 @@
 
 - В каждой лекции ровно одна практика на 15–25 минут.
 - Отдельная практика вебинара: `webinar16/practice/`.
+- 30 контрольных вопросов: 25 базовых и 5 прикладных.
 - HTML валиден, относительные ссылки проверены.
 - Нет реальных секретов и production-данных.
 
@@ -91,4 +94,4 @@
 
 ## Итог
 
-Уровень 20 покрывает презентацию вебинара 16: static checks и claim limits sensors, baseline, поиск существующего harness, impact map, observable contract, characterization и golden master, safe incremental loop с hooks и stop conditions, green-check verdicts, архитектурный refactor с направлением зависимостей, критерии приёмки PR и финальное evidence вместо слова `safe`. Все пять лекций и практика DeliveryQuoteService собраны.
+Уровень 20 покрывает презентацию вебинара 16: static checks и claim limits sensors, baseline, поиск существующего harness, impact map, observable contract, characterization и golden master, safe incremental loop с hooks и stop conditions, green-check verdicts, архитектурный refactor с направлением зависимостей, критерии приёмки PR и финальное evidence вместо слова `safe`. Все пять лекций, практика DeliveryQuoteService и 30 контрольных вопросов собраны.

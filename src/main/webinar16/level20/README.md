@@ -11,5 +11,6 @@
 ## Дополнительно
 
 - [Практика вебинара — DeliveryQuoteService](../practice/index.html)
+- [Контрольные вопросы уровня 20](CONTROL_QUESTIONS.html)
 
 Презентация вебинара 16: https://ru-claude-code-16-89f5.javarush-university.workers.dev/
