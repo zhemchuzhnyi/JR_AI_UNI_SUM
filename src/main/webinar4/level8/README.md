@@ -12,4 +12,4 @@
 
 ## Контрольные вопросы
 
-- [23 вопроса по уровню 8](CONTROL_QUESTIONS.html)
+- [30 вопросов по уровню 8](CONTROL_QUESTIONS.html)

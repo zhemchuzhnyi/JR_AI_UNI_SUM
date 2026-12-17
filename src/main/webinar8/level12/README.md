@@ -8,7 +8,7 @@
 - [Лекция 4 — Output contract агента](lecture4/index.html)
 - [Лекция 5 — Lifecycle и evaluation subagent’а](lecture5/index.html)
 
-Уровень 12 собран: 5 лекций, практика `file2md` и 25 контрольных вопросов.
+Уровень 12 собран: 5 лекций, практика `file2md` и 30 контрольных вопросов.
 
 ## Темы уровня
 

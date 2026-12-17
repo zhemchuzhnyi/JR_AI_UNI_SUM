@@ -8,15 +8,15 @@
 
 ## Что внутри
 
-- **Вебинар 1** — уровни 1–2, 10 лекций, практика вебинара, 30 контрольных вопросов.
-- **Вебинар 2** — уровень 3 (5 лекций), уровень 4 (5 лекций), практики «калькулятор» и «симуляции», контрольные вопросы уровней 3 и 4.
-- **Вебинар 3** — уровень 5, лекции 1–5: operational model, context selection, context budget, context pollution, session lifecycle; 22 контрольных вопроса. Уровень 6 — лекции 1–5: длинные задачи, checkpoints/rewind, Git-first recovery, worktree, handoff и fresh reviewer; 22 контрольных вопроса. Практика вебинара — справочник локалей.
-- **Вебинар 4** — уровень 7, лекции 1–5: discovery, evidence-based Q&A, `CODEBASE_INVENTORY.md`, dependency map и runtime flow; уровень 8, лекции 1–5: API_MAP, runtime evidence, subagents, AI-assisted documentation и docs-as-code review; отдельная практика «Haiku 50».
-- **Вебинар 5** — уровень 9, лекции 1–5: extension taxonomy; slash-команды; переход от prompt к skill; `SKILL.md`, метаданные и права; dynamic context и supporting files; практика `/prompt-improve`.
-- **Вебинар 6** — уровень 10, лекции 1–5: от skill к plugin, namespace, marketplace, install scopes, manifest, выбор по категориям, lifecycle, проверка и team-ready prototype; практика team-kit и 25 контрольных вопросов.
-- **Вебинар 7** — уровень 11, лекции 1–5: терминология агентов, built-in delegation, кастомный subagent, engineering contract, роли агентов и 3-слойная модель review; практика md2html и 25 контрольных вопросов.
-- **Вебинар 8** — уровень 12, лекции 1–5: tools и permissions, scoped skills/MCP/memory, context и worktree isolation, output contract, lifecycle и evaluation; практика file2md и 25 контрольных вопросов.
-- **Вебинар 9** — уровень 13, лекции 1–5: MCP как внешний слой, правило «сначала вручную», категории возможностей, конфиг MCP и четыре зоны риска; практика MCP-витрины и 25 контрольных вопросов.
+- **Вебинар 1** — уровни 1–2, 10 лекций, практика вебинара, 60 контрольных вопросов (по 30 на уровень).
+- **Вебинар 2** — уровень 3 (5 лекций), уровень 4 (5 лекций), практики «калькулятор» и «симуляции», по 30 контрольных вопросов на уровень 3 и уровень 4.
+- **Вебинар 3** — уровень 5, лекции 1–5: operational model, context selection, context budget, context pollution, session lifecycle; 30 контрольных вопросов. Уровень 6 — лекции 1–5: длинные задачи, checkpoints/rewind, Git-first recovery, worktree, handoff и fresh reviewer; 30 контрольных вопросов. Практика вебинара — справочник локалей.
+- **Вебинар 4** — уровень 7, лекции 1–5: discovery, evidence-based Q&A, `CODEBASE_INVENTORY.md`, dependency map и runtime flow; уровень 8, лекции 1–5: API_MAP, runtime evidence, subagents, AI-assisted documentation и docs-as-code review; отдельная практика «Haiku 50»; по 30 контрольных вопросов на уровень 7 и уровень 8.
+- **Вебинар 5** — уровень 9, лекции 1–5: extension taxonomy; slash-команды; переход от prompt к skill; `SKILL.md`, метаданные и права; dynamic context и supporting files; практика `/prompt-improve`; 30 контрольных вопросов.
+- **Вебинар 6** — уровень 10, лекции 1–5: от skill к plugin, namespace, marketplace, install scopes, manifest, выбор по категориям, lifecycle, проверка и team-ready prototype; практика team-kit и 30 контрольных вопросов.
+- **Вебинар 7** — уровень 11, лекции 1–5: терминология агентов, built-in delegation, кастомный subagent, engineering contract, роли агентов и 3-слойная модель review; практика md2html и 30 контрольных вопросов.
+- **Вебинар 8** — уровень 12, лекции 1–5: tools и permissions, scoped skills/MCP/memory, context и worktree isolation, output contract, lifecycle и evaluation; практика file2md и 30 контрольных вопросов.
+- **Вебинар 9** — уровень 13, лекции 1–5: MCP как внешний слой, правило «сначала вручную», категории возможностей, конфиг MCP и четыре зоны риска; практика MCP-витрины и 30 контрольных вопросов.
 - **Вебинар 10** — уровень 14, лекции 1–5: tool capability preflight, шесть сценариев tool integration, hooks event/matcher/handler, лестница раскатки и debugging/recovery; практика «Три хука на три группы», 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 11** — уровень 15, лекции 1–5: уровни параллельности, fitness check, agent teams, orchestration patterns, делегирование и границы ответственности; практика research-workflow, 30 контрольных вопросов, презентация синхронизирована.
 - **Вебинар 12** — уровень 16, лекции 1–5: worktree workstreams, agent pipeline на артефактах, конфликты и merge, 3-layer review, human checkpoints и метрики пользы; практика контент-фабрики, 30 контрольных вопросов, презентация синхронизирована.
@@ -54,18 +54,18 @@
 
 ## Контрольные вопросы
 
-- [Вебинар 1 — 30 вопросов](src/main/webinar1/CONTROL_QUESTIONS.md)
-- [Вебинар 2, уровень 3 — 15 вопросов](src/main/webinar2/level3/CONTROL_QUESTIONS.md)
-- [Вебинар 2, уровень 4 — 26 вопросов](src/main/webinar2/level4/CONTROL_QUESTIONS.md)
-- [Вебинар 3, уровень 5 — 22 вопроса](src/main/webinar3/level5/CONTROL_QUESTIONS.md)
-- [Вебинар 3, уровень 6 — 22 вопроса](src/main/webinar3/level6/CONTROL_QUESTIONS.md)
-- [Вебинар 4, уровень 7 — 20 вопросов](src/main/webinar4/level7/CONTROL_QUESTIONS.md)
-- [Вебинар 4, уровень 8 — 23 вопроса](src/main/webinar4/level8/CONTROL_QUESTIONS.md)
-- [Вебинар 5, уровень 9 — 25 вопросов](src/main/webinar5/level9/CONTROL_QUESTIONS.md)
-- [Вебинар 6, уровень 10 — 25 вопросов](src/main/webinar6/level10/CONTROL_QUESTIONS.md)
-- [Вебинар 7, уровень 11 — 25 вопросов](src/main/webinar7/level11/CONTROL_QUESTIONS.md)
-- [Вебинар 8, уровень 12 — 25 вопросов](src/main/webinar8/level12/CONTROL_QUESTIONS.md)
-- [Вебинар 9, уровень 13 — 25 вопросов](src/main/webinar9/level13/CONTROL_QUESTIONS.md)
+- [Вебинар 1 — 60 вопросов (по 30 на уровни 1–2)](src/main/webinar1/CONTROL_QUESTIONS.md)
+- [Вебинар 2, уровень 3 — 30 вопросов](src/main/webinar2/level3/CONTROL_QUESTIONS.md)
+- [Вебинар 2, уровень 4 — 30 вопросов](src/main/webinar2/level4/CONTROL_QUESTIONS.md)
+- [Вебинар 3, уровень 5 — 30 вопросов](src/main/webinar3/level5/CONTROL_QUESTIONS.md)
+- [Вебинар 3, уровень 6 — 30 вопросов](src/main/webinar3/level6/CONTROL_QUESTIONS.md)
+- [Вебинар 4, уровень 7 — 30 вопросов](src/main/webinar4/level7/CONTROL_QUESTIONS.md)
+- [Вебинар 4, уровень 8 — 30 вопросов](src/main/webinar4/level8/CONTROL_QUESTIONS.md)
+- [Вебинар 5, уровень 9 — 30 вопросов](src/main/webinar5/level9/CONTROL_QUESTIONS.md)
+- [Вебинар 6, уровень 10 — 30 вопросов](src/main/webinar6/level10/CONTROL_QUESTIONS.md)
+- [Вебинар 7, уровень 11 — 30 вопросов](src/main/webinar7/level11/CONTROL_QUESTIONS.md)
+- [Вебинар 8, уровень 12 — 30 вопросов](src/main/webinar8/level12/CONTROL_QUESTIONS.md)
+- [Вебинар 9, уровень 13 — 30 вопросов](src/main/webinar9/level13/CONTROL_QUESTIONS.md)
 - [Вебинар 10, уровень 14 — 30 вопросов](src/main/webinar10/level14/CONTROL_QUESTIONS.md)
 - [Вебинар 11, уровень 15 — 30 вопросов](src/main/webinar11/level15/CONTROL_QUESTIONS.md)
 - [Вебинар 12, уровень 16 — 30 вопросов](src/main/webinar12/level16/CONTROL_QUESTIONS.md)

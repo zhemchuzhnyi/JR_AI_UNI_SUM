@@ -15,8 +15,8 @@
 
 ## Контрольные вопросы
 
-- [Уровень 3 — 15 контрольных вопросов](level3/CONTROL_QUESTIONS.html)
-- [Уровень 4 — 26 контрольных вопросов](level4/CONTROL_QUESTIONS.html)
+- [Уровень 3 — 30 контрольных вопросов](level3/CONTROL_QUESTIONS.html)
+- [Уровень 4 — 30 контрольных вопросов](level4/CONTROL_QUESTIONS.html)
 
 ## Покрытие
 

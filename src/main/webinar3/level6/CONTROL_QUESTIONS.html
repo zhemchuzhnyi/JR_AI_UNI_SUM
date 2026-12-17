@@ -52,123 +52,155 @@
   <main>
     <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a> <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a> <a href="../level5/CONTROL_QUESTIONS.html" style="color:#f5a66b;text-decoration:none;">Вопросы другого уровня</a></nav>
     <h1>Уровень 6 — контрольные вопросы</h1>
-<p>Контрольный блок по 5 лекциям уровня 6: 22 вопроса с короткими ответами и ссылками на конспекты.</p>
+<p>Контрольный блок по 5 лекциям уровня 6: 30 вопросов — 25 базовых и 5 прикладных сценариев — с короткими ответами и ссылками на конспекты.</p>
 <h2>Лекция 1 — длинные задачи, milestones и context rot</h2>
 <ol start="1">
 <li><strong>Чем по сути является длинная AI-assisted задача?</strong><br>
  Не одним большим prompt, а маленьким инженерным процессом: task spec, milestones, именованная сессия, stop points, summary/decision log и маленькие коммиты. Процесс делает задачу управляемой, проверяемой и передаваемой.
- → <a href="lecture1/index.html">Лекция 1</a>
+→ <a href="lecture1/index.html">Лекция 1</a>
 </li>
 <li><strong>Какие три вопроса задают каркас длинной задачи и как он превращается в milestones?</strong><br>
  Что делаем, чего не делаем и где останавливаемся проверять состояние. Task spec делится на этапы с проверяемым финишем; например, новый проект: M1 — backend API и тесты, M2 — UI со списком, M3 — поиск и фильтр. Если форма продукта неясна, первым может быть M0 — разведка или прототип.
- → <a href="lecture1/index.html">Лекция 1</a>
+→ <a href="lecture1/index.html">Лекция 1</a>
 </li>
 <li><strong>Что должно быть хорошим stop point?</strong><br>
  Конец осмысленного куска или milestone, а не момент усталости. В этой точке есть проверки, короткий summary, зафиксированные решения, маленький commit и один конкретный следующий шаг. Задачу можно безопасно передать другому человеку или себе будущему.
- → <a href="lecture1/index.html">Лекция 1</a>
+→ <a href="lecture1/index.html">Лекция 1</a>
 </li>
 <li><strong>Что такое context rot и когда выбирают goal-driven режим?</strong><br>
  Context rot — загрязнение на длинной дистанции: контекст стареет, и Claude тащит старые гипотезы и отвергнутые идеи как актуальные. Лечение — summary, фиксация решений и чистый контекст. Goal-driven выбирают, когда финиш проверяется машиной: например, <code>/goal &lt;условие&gt;</code>, тесты или build зелёные. <code>/goal clear</code> снимает цель; при субъективной проверке безопаснее пошаговый режим.
- → <a href="lecture1/index.html">Лекция 1</a>
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+<li><strong>Чем пошаговый режим длинной задачи отличается от goal-driven и когда какой выбирать?</strong><br>
+ Пошаговый — после каждого шага человек подтверждает следующий; он прозрачнее для рискованных изменений и многих решений. Goal-driven — Claude идёт несколько ходов до условия завершения; он быстрее, но требует хорошо ограниченной задачи, детерминированных проверок и verification harness.
+→ <a href="lecture1/index.html">Лекция 1</a>
 </li>
 </ol>
 <h2>Лекция 2 — checkpoints и /rewind</h2>
-<ol start="5">
+<ol start="6">
 <li><strong>Чем checkpoint в Claude Code отличается от Git-коммита?</strong><br>
  Checkpoint живёт внутри сессии Claude и позволяет вернуться к точке через <code>/rewind</code>; откатывается ветка разговора и часто связанные правки файлов. Git-коммит живёт в истории проекта, переживает сессию, может быть опубликован и не откатывается через <code>/rewind</code>. Checkpoint — session-level recovery, а не замена version control.
- → <a href="lecture2/index.html">Лекция 2</a>
+→ <a href="lecture2/index.html">Лекция 2</a>
 </li>
 <li><strong>Что именно откатывает <code>/rewind</code> и как работает checkpoint?</strong><br>
  Только состояние текущей сессии: ветку разговора, гипотезы, решения и часто правки, сделанные инструментами Claude. В поддерживающих версиях checkpoint создаётся автоматически на каждый промпт; меню открывается через <code>/rewind</code> или двойной <code>Esc</code>, где можно вернуть код, разговор или оба, либо выбрать <code>Summarize from here</code> / <code>Summarize up to here</code>. Детали проверяйте через <code>/help</code>. После случайного <code>/clear</code> можно вернуть предыдущую сессию, пока Claude Code не закрыт.
- → <a href="lecture2/index.html">Лекция 2</a>
+→ <a href="lecture2/index.html">Лекция 2</a>
 </li>
 <li><strong>Что <code>/rewind</code> точно не откатит?</strong><br>
  Уже созданные Git-коммиты, особенно в shared-истории; внешние эффекты — миграции БД, деплой, письма, платежи, запросы во внешние сервисы; ручные правки в IDE; изменения через shell-команды вроде <code>rm</code>, <code>mv</code>, <code>cp</code> и скрипты. Для этих слоёв нужны Git, миграции/бэкапы или системный rollback.
- → <a href="lecture2/index.html">Лекция 2</a>
+→ <a href="lecture2/index.html">Лекция 2</a>
 </li>
 <li><strong>Когда пора нажимать <code>/rewind</code> и что означает «третий <code>/rewind</code> к одной развилке»?</strong><br>
  Пора, если Claude возвращается к отвергнутой гипотезе, diff расползается, появляются латки на латках или вам уже не хочется читать diff. Третий откат к одной и той же развилке — не стратегия, а диагноз: проблема в task spec, evidence или слишком расплывчатом scope. Нужно переписать постановку, сузить границы или открыть fresh session.
- → <a href="lecture2/index.html">Лекция 2</a>
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+<li><strong>Как выбрать между <code>/rewind</code>, fresh session и Git/внешним откатом?</strong><br>
+ <code>/rewind</code> — если текущая ветка рассуждений или незакоммиченные правки сессии ушли не туда; fresh session — если контекст загрязнён старыми гипотезами; Git (<code>restore</code>/<code>revert</code>) — для истории проекта и коммитов; внешний rollback — для БД, деплоя, платежей и писем. <code>/rewind</code> не отменяет ручные правки вне сессии, коммиты и внешние эффекты.
+→ <a href="lecture2/index.html">Лекция 2</a>
 </li>
 </ol>
 <h2>Лекция 3 — Git-first recovery</h2>
-<ol start="9">
+<ol start="11">
 <li><strong>Какой первый шаг рекомендует лекция после неудачной AI-итерации, тронувшей лишние файлы?</strong><br>
  Остановиться и не просить «исправить всё» поверх хаоса. Сначала посмотреть на факты: <code>git status</code>, затем <code>git diff</code> по конкретным подозрительным файлам. Только после этого выбирать минимальный rollback.
- → <a href="lecture3/index.html">Лекция 3</a>
+→ <a href="lecture3/index.html">Лекция 3</a>
 </li>
 <li><strong>Как выбрать между <code>git restore</code>, <code>git revert</code>, <code>git reset</code> и новой веткой?</strong><br>
  <code>git restore</code> — лишние правки в файлах, коммита ещё нет. <code>git revert</code> — плохой коммит уже есть, особенно в shared-истории. <code>git reset</code> — только локальный коммит, который никто не видел; на общей истории опасен. Новая ветка — текущая попытка слишком грязная и дорогая в спасении.
- → <a href="lecture3/index.html">Лекция 3</a>
+→ <a href="lecture3/index.html">Лекция 3</a>
 </li>
 <li><strong>Что делать с плохим коммитом в shared-истории?</strong><br>
  Предпочесть <code>git revert</code>: он создаёт новый коммит, отменяющий изменения плохого, и не переписывает историю. <code>git reset</code> в такой ситуации опасен, потому что меняет ветку и историю, которую уже могли получить другие.
- → <a href="lecture3/index.html">Лекция 3</a>
+→ <a href="lecture3/index.html">Лекция 3</a>
 </li>
 <li><strong>Почему маленькие milestone-коммиты делают rollback дешёвым?</strong><br>
  Гигантский коммит «refactor + cleanup + tests» нельзя откатить частично. Маленькие коммиты на границах этапов позволяют отменить только неудачный шаг, не трогая полезные предыдущие. Milestone задаёт смысл шага, commit фиксирует состояние файлов.
- → <a href="lecture3/index.html">Лекция 3</a>
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Почему после отката нельзя сразу просить Claude «исправить всё» без чтения diff и состояния Git?</strong><br>
+ Сначала нужно остановиться и посмотреть <code>git status</code>/<code>git diff</code>, решить, что оставить, а что восстановить через <code>git restore</code> или <code>git revert</code>. Иначе новые правки лягут поверх непонятного состояния и смешают старые и новые изменения; после возврата к понятному baseline можно снова подключать Claude с узким запросом.
+→ <a href="lecture3/index.html">Лекция 3</a>
 </li>
 </ol>
 <h2>Лекция 4 — параллельные сессии и worktree</h2>
-<ol start="13">
+<ol start="16">
 <li><strong>Что отвечает каждая из сущностей: ветка, сессия, worktree?</strong><br>
  Ветка хранит историю изменений в Git. Сессия хранит контекст разговора и решения по задаче в Claude Code. Worktree — отдельная физическая рабочая папка того же репозитория. Они связаны, но не заменяют друг друга.
- → <a href="lecture4/index.html">Лекция 4</a>
+→ <a href="lecture4/index.html">Лекция 4</a>
 </li>
 <li><strong>В каком сценарии worktree оправдан сильнее всего?</strong><br>
  Когда идёт длинный рефакторинг с незакоммиченными изменениями, а параллельно нужен срочный hotfix. Worktree даёт отдельную папку и ветку, убирая <code>stash</code>-цирк. Также полезен для сравнения альтернатив бок о бок и для двух редактирующих Claude-сессий с разным файловым состоянием.
- → <a href="lecture4/index.html">Лекция 4</a>
+→ <a href="lecture4/index.html">Лекция 4</a>
 </li>
 <li><strong>Как создать worktree и проверить, что вы в нужном месте?</strong><br>
  Например: <code>git worktree add -b hotfix/refund-amount-typo ../commerce-os-hotfix main</code>, затем <code>cd ../commerce-os-hotfix</code>. В Claude Code можно использовать <code>claude -w locales-ui</code> — worktree появится в <code>.claude/worktrees/locales-ui</code>. Проверка: <code>pwd</code>, <code>git branch --show-current</code>, <code>git status -sb</code>; список — <code>git worktree list</code>.
- → <a href="lecture4/index.html">Лекция 4</a>
+→ <a href="lecture4/index.html">Лекция 4</a>
 </li>
 <li><strong>Как правильно убрать worktree после merge?</strong><br>
  Из основной папки: <code>git worktree remove ../commerce-os-hotfix</code>, затем <code>git branch -d hotfix/refund-amount-typo</code> и <code>git worktree list</code>. Не удалять папку вручную через <code>rm -rf</code>: Git хранит список worktree. При незакоммиченных изменениях сначала проверить, можно ли их потерять, и только потом использовать <code>--force</code>.
- → <a href="lecture4/index.html">Лекция 4</a>
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Когда worktree действительно нужен, а когда достаточно обычной ветки?</strong><br>
+ Worktree нужен для параллельной работы в отдельных папках: большой refactor и срочный hotfix, сравнение двух альтернатив бок о бок, две Claude-сессии с редактированием. Если задача одна, папка одна и дерево чистое, достаточно обычной ветки; лишний worktree добавляет шум и уборку.
+→ <a href="lecture4/index.html">Лекция 4</a>
 </li>
 </ol>
 <h2>Лекция 5 — handoff и fresh reviewer</h2>
-<ol start="17">
+<ol start="21">
 <li><strong>Что такое handoff и когда нужен HANDOFF_NOTE.md?</strong><br>
  Компактный пакет смысла для продолжения или проверки задачи: <code>HANDOFF_NOTE.md</code>, <code>TASK_SPEC.md</code>, актуальный diff и результаты проверок. Для маленькой правки можно использовать сокращённый чек-лист из пяти пунктов в PR или issue; полный <code>HANDOFF_NOTE.md</code> содержит девять полей. Отдельный файл нужен, когда задача переживает сессию, день работы или передачу другому человеку.
- → <a href="lecture5/index.html">Лекция 5</a>
+→ <a href="lecture5/index.html">Лекция 5</a>
 </li>
 <li><strong>Какие поля должны быть в HANDOFF_NOTE.md?</strong><br>
  Goal, Task spec, Changed files, Decisions, Assumptions, Evidence, Tests/checks, Known failures / Risks и Next step. Формулировки должны быть конкретными: не «тесты зелёные», а команда и результат; не «продолжить работу», а один следующий шаг.
- → <a href="lecture5/index.html">Лекция 5</a>
+→ <a href="lecture5/index.html">Лекция 5</a>
 </li>
 <li><strong>Что такое fresh reviewer pattern и что он проверяет?</strong><br>
  Это проверка задачи в свежем контексте — новой сессией Claude или человеком — по компактному пакету: TASK_SPEC, HANDOFF_NOTE, diff и checks. Reviewer смотрит не как автор и ищет пропущенные edge cases, выход за scope и недоказанные утверждения. Всю переписку ему давать не нужно, иначе он заразится старыми гипотезами.
- → <a href="lecture5/index.html">Лекция 5</a>
+→ <a href="lecture5/index.html">Лекция 5</a>
 </li>
 <li><strong>Чем HANDOFF_NOTE.md отличается от PR description, commit message и changelog?</strong><br>
  Handoff написан для следующей сессии или человека, который продолжит/проверит незавершённую задачу. PR description — для reviewer’а готового изменения перед merge. Commit message — для истории Git. Changelog — для пользователя или команды релиза. Смешивать их роли нельзя.
- → <a href="lecture5/index.html">Лекция 5</a>
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>Почему handoff пишут для другого читателя и как усилить формулировки «тесты зелёные» и «ничего лишнего не менял»?</strong><br>
+ Следующая сессия или ревьюер не знает вашей истории; handoff должен опираться на evidence. Вместо «тесты зелёные» указать команду и результат (например, <code>./gradlew test --tests "*Refund*"</code> — 8 passed), вместо «ничего лишнего» — какие файлы и области не тронуты, а вместо «почистил» — конкретное изменение и его границы.
+→ <a href="lecture5/index.html">Лекция 5</a>
 </li>
 </ol>
-<h2>Дополнительные сценарии — выбор recovery action</h2>
-<ol start="21">
+<h2>Прикладные сценарии</h2>
+<ol start="26">
 <li><strong>Claude сделал неудачные правки в файлах, коммита ещё нет. Что проверить и когда выбрать <code>/rewind</code>, а когда Git?</strong><br>
  Сначала <code>git status</code> и <code>git diff</code>: понять, какие файлы изменены и есть ли среди них лишние. Если правки сделаны внутри текущей сессии и ещё не закоммичены, можно вернуться через <code>/rewind</code>; если нужно выборочно убрать файлы, надёжнее Git (<code>restore</code>, <code>stash -u</code>, <code>clean -nd</code> перед удалением). Коммиты, внешние эффекты и ручные правки вне сессии <code>/rewind</code> не отменяет.
- → <a href="lecture2/index.html">Лекция 2</a>
+→ <a href="lecture2/index.html">Лекция 2</a>
 </li>
 <li><strong>Плохой коммит уже отправлен в общую ветку. Какой откат выбрать?</strong><br>
  <code>git revert &lt;hash&gt;</code>: он создаёт новый commit-отмену и не переписывает общую историю. <code>git reset</code> и <code>/rewind</code> здесь не подходят: они не должны менять опубликованную историю или состояние сессии вместо Git. После revert запустите проверки и зафиксируйте результат.
- → <a href="lecture3/index.html">Лекция 3</a>
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>После серии правок Claude снова ссылается на отвергнутую гипотезу, diff растёт, но изменения ещё не закоммичены. Что делать?</strong><br>
+ Сначала остановиться и прочитать <code>git diff</code>, не просить «починить ещё». Если проблема в ветке рассуждений текущей сессии и правки можно откатить — <code>/rewind</code> или <code>git restore</code>; если контекст уже загрязнён несколькими failed attempts — fresh session с пересобранным <code>TASK_SPEC.md</code>.
+→ <a href="lecture2/index.html">Лекция 2</a> и <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Плохой коммит уже отправлен в общую ветку. Какой откат выбрать и что сделать после?</strong><br>
+ Использовать <code>git revert &lt;hash&gt;</code>: он создаёт новый коммит-отмену и не переписывает общую историю. <code>git reset</code> и <code>/rewind</code> здесь не подходят; после revert запустите проверки и зафиксируйте результат в <code>RECOVERY_NOTE.md</code> или новом коммите.
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Идёт большой refactor, внезапно прилетел hotfix. Как развести ветки, сессии и worktree?</strong><br>
+ Основной refactor остаётся в своей ветке и сессии; для hotfix создайте отдельный worktree с отдельной веткой (<code>git worktree add -b ...</code>) и отдельную сессию Claude. После merge hotfix уберите worktree через <code>git worktree remove</code>, а не <code>rm -rf</code>.
+→ <a href="lecture4/index.html">Лекция 4</a>
 </li>
 </ol>
 <h2>Статус</h2>
 <ul>
-<li>22 вопроса покрывают все 5 лекций уровня 6.
+<li>30 вопросов покрывают все 5 лекций уровня 6: 25 базовых и 5 прикладных сценариев.
 </li>
-<li>Ответы собраны из конспектов и дополнены темами вебинара 3: <code>/goal</code>, новый проект, механика checkpoint и <code>claude -w</code>.
+<li>Ответы уже есть в конспектах; блок только собирает и связывает их.
 </li>
-<li>При изменении лекций этот файл нужно обновлять вместе с ними.
+<li>При изменении формулировок в лекциях этот файл нужно обновлять вместе с ними.
 </li>
 </ul>
-    <footer>Claude Code · контрольные вопросы</footer>
+<footer>Claude Code · контрольные вопросы</footer>
   </main>
 </body>
 </html>

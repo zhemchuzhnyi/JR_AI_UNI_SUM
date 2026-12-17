@@ -40,7 +40,7 @@
 - В уровень 6, лекцию 3: добавлен безопасный сценарий новой ветки — `git status`, WIP-commit или `stash -u`, `clean -nd`, `reflog`; `git switch -c` не очищает дерево.
 - В уровень 6, лекцию 5: `HANDOFF_NOTE.md` приведён к единому контракту: 9 полей, включая Task spec, Assumptions, Evidence и Known failures / Risks.
 - В практику добавлены `locales.json`, Node test runner, единый `TASK_SPEC.md`, M3 и handoff-контракт.
-- В контрольные вопросы добавлены сценарии выбора recovery action; уровни 5 и 6 — по 22 вопроса.
+- В контрольные вопросы добавлены сценарии выбора recovery action; уровни 5 и 6 — по 30 вопросов (25 базовых и 5 прикладных).
 
 ## Остаточные ограничения
 

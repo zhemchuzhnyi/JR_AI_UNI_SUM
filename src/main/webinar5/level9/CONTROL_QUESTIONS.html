@@ -46,141 +46,155 @@
   <main>
     <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;"><a href="../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a> <a href="../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a> <a href="lecture1/index.html" style="color:#f5a66b;text-decoration:none;">Лекция 1</a></nav>
     <h1>Уровень 9 — контрольные вопросы</h1>
-    <p>Контрольный блок по 5 лекциям уровня 9 и практике <code>/prompt-improve</code>: 25 открытых вопросов с короткими ответами и ссылками на конспекты. Вопросы синхронизированы с вебинаром 5: лекции раскрывают карту расширений, slash-поверхность, переход от prompt к skill и устройство <code>SKILL.md</code>.</p>
-
-    <h2>Лекция 1 — extension taxonomy</h2>
-    <ol start="1">
-      <li><strong>На какие вопросы отвечают prompt, <code>CLAUDE.md</code>, rule и skill?</strong><br>
-        Prompt — что сделать один раз прямо сейчас. <code>CLAUDE.md</code> — какие общие правила и знания действуют во всём проекте. Rule — какое правило действует только в конкретной части проекта. Skill — как повторять одну и ту же процедуру с понятным входом, выходом и проверкой.
-        → <a href="lecture1/index.html">Лекция 1</a>
-      </li>
-      <li><strong>Почему механизм расширения выбирают по боли, а не по «продвинутости»?</strong><br>
-        Разные боли требуют разных ответов: разовая задача — prompt, общее правило — <code>CLAUDE.md</code>, локальное ограничение — rule, повторяемая процедура — skill, внешние данные — MCP, реакция на событие — hook, упаковка команде — plugin. Если выбирать «самый мощный» инструмент без повторяемой боли, получится зоопарк лишних слоёв. Часто лучший выбор — вообще ничего не добавлять.
-        → <a href="lecture1/index.html">Лекция 1</a>
-      </li>
-      <li><strong>Чем prompt, <code>CLAUDE.md</code> и rule отличаются по scope и времени жизни?</strong><br>
-        Prompt живёт одну сессию или задачу. <code>CLAUDE.md</code> действует на весь проект и живёт, пока живёт репозиторий. Rule действует локально — например, только для <code>payments/**</code> или <code>docs/**</code> — но тоже долго. Поэтому общее правило не прячут в локальный rule, а локальное ограничение не раздувают до <code>CLAUDE.md</code>.
-        → <a href="lecture1/index.html">Лекция 1</a>
-      </li>
-      <li><strong>Что такое Workflow Kit и почему он отдельный слой?</strong><br>
-        Workflow Kit — мета-проект с <code>.claude/</code>: rules, skills, hooks, MCP-конфигами и README. Это инженерная надстройка над продуктовым кодом, а не секретный чулан внутри Commerce OS. Он помогает переносить, ревьюить и переиспользовать рабочие практики между задачами и репозиториями.
-        → <a href="lecture1/index.html">Лекция 1</a>
-      </li>
-    </ol>
-
-    <h2>Лекция 2 — slash-поверхность</h2>
-    <ol start="5">
-      <li><strong>Какая главная мысль лекции о slash-командах?</strong><br>
-        Slash-команда — это форма вызова, а не тип механизма. За одинаковым <code>/что-то</code> могут стоять встроенная команда, bundled skill, custom skill проекта или вход во внешнюю интеграцию. Поэтому смотреть нужно не на косую черту, а на источник, scope и жизненный цикл.
-        → <a href="lecture2/index.html">Лекция 2</a>
-      </li>
-      <li><strong>Чем built-in command отличается от bundled skill?</strong><br>
-        Built-in command управляет сессией и продуктом: <code>/clear</code>, <code>/compact</code>, <code>/context</code>, <code>/status</code>. Bundled skill — готовая процедура работы из коробки: <code>/debug</code>, <code>/review</code>, <code>/simplify</code>. Первая меняет состояние разговора, второй производит содержательный результат: анализ, ревью, план.
-        → <a href="lecture2/index.html">Лекция 2</a>
-      </li>
-      <li><strong>Как практически понять, является ли команда базовой?</strong><br>
-        Открыть <code>/help</code> в текущем проекте, а затем проверить команду в пустом или чистом репозитории. Осталась — вероятно, базовая; исчезла — это проектное расширение из <code>.claude/</code>. Если команда явно связана с workflow, стоит заглянуть в <code>.claude/skills/</code> и найти её <code>SKILL.md</code>.
-        → <a href="lecture2/index.html">Лекция 2</a>
-      </li>
-      <li><strong>Почему <code>/issue-analysis</code> исчезает в другом репозитории и как проверять такие команды безопасно?</strong><br>
-        <code>/issue-analysis</code> — custom skill Workflow Kit, а не встроенная команда Claude Code. В репозитории без этого skill её нет. Новые и подсмотренные команды лучше проверять в песочнице: создать ветку <code>sandbox/commands</code>, убедиться в чистом <code>git status</code>, а затем сравнивать поведение в проекте и пустом репозитории. Конфликт имён тоже возможен, поэтому проектные команды не называют слишком общо.
-        → <a href="lecture2/index.html">Лекция 2</a>
-      </li>
-    </ol>
-
-    <h2>Лекция 3 — от prompt к skill</h2>
-    <ol start="9">
-      <li><strong>Когда повторяемый prompt пора повышать до skill?</strong><br>
-        Когда процедура повторяется по одной схеме, имеет понятный вход, понятный выход и способ проверки результата. Если каждый раз меняется контекст и тип результата или вы переписываете половину запроса, устойчивой процедуры ещё нет — skill только замаскирует неопределённость.
-        → <a href="lecture3/index.html">Лекция 3</a>
-      </li>
-      <li><strong>Чем skill принципиально отличается от <code>CLAUDE.md</code> и rule?</strong><br>
-        <code>CLAUDE.md</code> хранит общие правила проекта, rule — локальное ограничение для части проекта. Skill — повторяемая процедура: триггер, вход, шаги, результат, ограничения и проверка. Он отвечает на вопрос «как выполнить workflow?», а не «какое правило действует всегда?».
-        → <a href="lecture3/index.html">Лекция 3</a>
-      </li>
-      <li><strong>Какой минимальный контракт должен описывать skill?</strong><br>
-        Пять вещей: когда использовать, что подать на вход, что считать готовым результатом, что делать нельзя и как проверить результат. Если это нельзя объяснить человеческим языком, красивый <code>SKILL.md</code> не спасёт. Skill должен описывать одну процедуру, а не анализ, реализацию и ревью одновременно.
-        → <a href="lecture3/index.html">Лекция 3</a>
-      </li>
-      <li><strong>Какой артефакт создаёт <code>issue-analysis</code> и какие уровни жизни бывают у skill?</strong><br>
-        <code>issue-analysis</code> превращает входящий issue в <code>TASK_SPEC.md</code> с целью, scope, non-goals, критериями приёмки и планом проверки, не начиная реализацию. Skill может жить в личном scope, на уровне проекта или в общем командном Workflow Kit. Начинать лучше с личного эксперимента, затем переносить в проект после доказанной пользы и review.
-        → <a href="lecture3/index.html">Лекция 3</a>
-      </li>
-    </ol>
-
-    <h2>Лекция 4 — SKILL.md</h2>
-    <ol start="13">
-      <li><strong>Из каких двух частей состоит <code>SKILL.md</code>?</strong><br>
-        Из frontmatter — YAML-блока метаданных: имя, описание, когда использовать, ограничения и при необходимости инструменты. И body — markdown-тела с целью, порядком действий, ожидаемым результатом и запретами. Frontmatter помогает распознать skill, body объясняет процедуру человеку и модели.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Какие поля skill базовые и чем плохи расплывчатые <code>description</code> и <code>when_to_use</code>?</strong><br>
-        Базовые: <code>name</code>, <code>description</code>, <code>when_to_use</code>, вход, ожидаемый результат и ограничения. <code>name</code> должен быть коротким, <code>description</code> — одной конкретной фразой о ценности, <code>when_to_use</code> — описывать триггер. «Помогает с задачами» и «использовать при анализе» не помогают выбрать skill в нужный момент.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Что должно быть в теле skill и какие запреты особенно важны?</strong><br>
-        Цель, порядок работы, ожидаемый результат и ограничения. Для <code>issue-analysis</code> результат — <code>TASK_SPEC.md</code> плюс открытые вопросы; запрещено менять код, начинать реализацию, выдавать догадки за факты и писать «готово» без структуры спецификации. Конкретные шаги полезнее философии «думай глубоко».
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Какой стартовый режим вызова и прав рекомендуется для нового skill?</strong><br>
-        Ручной запуск, пока skill новый и не проверен. Минимальные инструменты под задачу: для <code>issue-analysis</code> достаточно чтения и поиска, без права редактировать проект. Автопредложение и расширение прав подключают позже, когда skill стабилизируется. Чужой <code>SKILL.md</code> читают по вопросам: когда запускать, что на вход, что вернуть, что запрещено, какие права.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-    </ol>
-
-    <h2>Лекция 5 — dynamic context и supporting files</h2>
-    <ol start="17">
-      <li><strong>Почему skill не должен оставаться только текстом <code>SKILL.md</code>?</strong><br>
-        Статический текст зависит от того, что вы вручную приложили к запросу. Skill становится системой, когда рядом есть аргументы, шаблоны, примеры, references и dynamic context. Тогда он стабильно выдаёт один и тот же артефакт, а не импровизирует при каждом запуске.
-        → <a href="lecture5/index.html">Лекция 5</a>
-      </li>
-      <li><strong>Что такое dynamic context и какой контекст считается лишним?</strong><br>
-        Dynamic context — сигналы текущей задачи и проекта: текст issue, аргументы, 2–5 релевантных файлов, результаты <code>grep</code>, diff, тесты, шаблон. Лишний контекст — вся кодовая база, старые логи и обсуждения «на всякий случай»: они не делают модель мудрее, а создают контекстную кашу.
-        → <a href="lecture5/index.html">Лекция 5</a>
-      </li>
-      <li><strong>Зачем нужны supporting files и почему раздутый <code>SKILL.md</code> — плохой признак?</strong><br>
-        Supporting files отделяют процедуру от материалов: шаблоны задают формат, examples показывают хороший результат, references хранят справку, scripts собирают сигналы. <code>SKILL.md</code> остаётся коротким и ревьюируемым. Если всё свалено в один файл, обновлять и проверять skill становится тяжело; раздутость обычно означает, что материалы не разложены по местам.
-        → <a href="lecture5/index.html">Лекция 5</a>
-      </li>
-      <li><strong>По каким вопросам проверяют качество skill и как он усиливает <code>issue-analysis</code>?</strong><br>
-        Проверяют: понятен ли триггер, ясен ли вход и выход, есть ли evidence-first поведение, ограничены ли инструменты, не раздут ли <code>SKILL.md</code>, экономен ли контекст и можно ли ревьюить результат. <code>issue-analysis</code> усиливают аргументами, поиском 2–5 релевантных файлов, шаблоном <code>TASK_SPEC</code>, примерами и явным разделением facts и assumptions.
-        → <a href="lecture5/index.html">Лекция 5</a>
-      </li>
-    </ol>
-
-    <h2>Дополнительные вопросы — Skill Creator, /git-commit и dynamic context</h2>
-    <ol start="21">
-      <li><strong>Как создать skill через Skill Creator и что проверить после генерации?</strong><br>
-        Добавьте marketplace (<code>/plugin marketplace add anthropics/claude-plugins-official</code>), затем вызовите Skill Creator через <code>/skill-creator</code> или попросите Claude создать skill. После генерации проверьте план файлов, <code>SKILL.md</code>, <code>description</code>, тело, supporting files и права. Сгенерированный skill — черновик, а не истина: его нужно прочитать и протестировать.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Что входит в безопасный <code>/git-commit</code> skill?</strong><br>
-        <code>disable-model-invocation: true</code>, <code>argument-hint</code>, аргументы, <code>allowed-tools</code> для status/diff/add/commit/show, <code>Best Practices</code>, <code>Git Safety Protocol</code>, <code>Current Context</code> с <code>!</code>-командами и <code>Result</code>. Запрещены push, <code>--amend</code>, <code>--no-verify</code> и изменение <code>git config</code>; при чувствительных файлах skill останавливается.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Чем body, <code>allowed-tools</code>, <code>disallowed-tools</code> и <code>permissions.deny</code> отличаются по силе?</strong><br>
-        Body задаёт процедуру и просьбы, но не является техническим ограничением. <code>allowed-tools</code> предодобряет инструменты, <code>disallowed-tools</code> убирает их из пула skill, а <code>permissions.deny</code> в <code>settings.json</code> задаёт жёсткий запрет проекта. <code>allowed-tools</code> не заменяет deny и не является sandbox.
-        → <a href="lecture4/index.html">Лекция 4</a>
-      </li>
-      <li><strong>Как работают <code>${CLAUDE_SKILL_DIR}</code>, <code>!</code>-блоки и <code>scripts/</code> и зачем ограничивать размер <code>SKILL.md</code>?</strong><br>
-        <code>${CLAUDE_SKILL_DIR}</code> указывает на каталог установленного skill, поэтому шаблоны и скрипты подключаются переносимо. <code>!</code>-блоки выполняют команды при вызове skill автоматически — только безопасные и без секретов. Скрипты в <code>scripts/</code> детерминированно собирают сигналы; <code>SKILL.md</code> держат коротким (ориентир — до ~500 строк), а материалы выносят в supporting files.
-        → <a href="lecture5/index.html">Лекция 5</a>
-      </li>
-      <li><strong>Что делает практика <code>/prompt-improve</code> и как проверить её результат?</strong><br>
-        Skill принимает сырое задание и возвращает структуру «роль — контекст — задача — ограничения — формат» плюс before/after. Он не запускает Git, не меняет файлы, не добавляет секреты и задаёт 1–3 вопроса при нехватке данных. Проверка — минимум три реальных черновика, видимый before/after и отсутствие выдуманных требований.
-        → <a href="../practice/index.html">Практика</a>
-      </li>
-    </ol>
-
-    <h2>Статус</h2>
-    <ul>
-      <li>25 вопросов покрывают все 5 лекций уровня 9 и практику <code>/prompt-improve</code>.</li>
-      <li>Вопросы синхронизированы с вебинаром 5: карта расширений, slash-поверхность, skill как процедура, <code>SKILL.md</code> и dynamic context.</li>
-      <li>Лекции раскрывают и дополняют вебинар: taxonomy, различение механизмов, контракт skill, supporting files и quality review.</li>
-      <li>При изменении лекций этот файл нужно обновлять вместе с ними.</li>
-    </ul>
-
-    <footer>Уровень 9 · Claude Code · контрольные вопросы</footer>
+<p>Контрольный блок по 5 лекциям уровня 9 и практике <code>/prompt-improve</code>: 30 открытых вопросов с короткими ответами и ссылками на конспекты. Вопросы синхронизированы с вебинаром 5: лекции раскрывают карту расширений, slash-поверхность, переход от prompt к skill, устройство <code>SKILL.md</code>, dynamic context и supporting files.</p>
+<h2>Лекция 1 — extension taxonomy</h2>
+<ol start="1">
+<li><strong>На какие вопросы отвечают prompt, <code>CLAUDE.md</code>, rule и skill?</strong><br>
+ Prompt — что сделать один раз прямо сейчас. <code>CLAUDE.md</code> — какие общие правила и знания действуют во всём проекте. Rule — какое правило действует только в конкретной части проекта. Skill — как повторять одну и ту же процедуру с понятным входом, выходом и проверкой.
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+<li><strong>Почему механизм расширения выбирают по боли, а не по «продвинутости»?</strong><br>
+ Разные боли требуют разных ответов: разовая задача — prompt, общее правило — <code>CLAUDE.md</code>, локальное ограничение — rule, повторяемая процедура — skill, внешние данные — MCP, реакция на событие — hook, упаковка команде — plugin. Если выбирать «самый мощный» инструмент без повторяемой боли, получится зоопарк лишних слоёв. Часто лучший выбор — вообще ничего не добавлять.
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+<li><strong>Чем prompt, <code>CLAUDE.md</code> и rule отличаются по scope и времени жизни?</strong><br>
+ Prompt живёт одну сессию или задачу. <code>CLAUDE.md</code> действует на весь проект и живёт, пока живёт репозиторий. Rule действует локально — например, только для <code>payments/**</code> или <code>docs/**</code> — но тоже долго. Поэтому общее правило не прячут в локальный rule, а локальное ограничение не раздувают до <code>CLAUDE.md</code>.
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+<li><strong>Что такое Workflow Kit и почему он отдельный слой?</strong><br>
+ Workflow Kit — мета-проект с <code>.claude/</code>: rules, skills, hooks, MCP-конфигами и README. Это инженерная надстройка над продуктовым кодом, а не секретный чулан внутри Commerce OS. Он помогает переносить, ревьюить и переиспользовать рабочие практики между задачами и репозиториями.
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+<li><strong>Как выбрать механизм расширения по боли и почему не стоит всё сводить к skill или plugin?</strong><br>
+ Сопоставить боль с вопросом механизма: разовая задача — prompt; общие правила проекта — <code>CLAUDE.md</code>; правила части проекта — rule; повторяемая процедура с входом и выходом — skill; отдельное investigation — subagent; внешние данные или действия — MCP; автоматическая реакция на событие — hook; раздача нескольким репозиториям — plugin. Начинать стоит с более простого механизма, если он решает задачу.
+→ <a href="lecture1/index.html">Лекция 1</a>
+</li>
+</ol>
+<h2>Лекция 2 — slash-поверхность</h2>
+<ol start="6">
+<li><strong>Какая главная мысль лекции о slash-командах?</strong><br>
+ Slash-команда — это форма вызова, а не тип механизма. За одинаковым <code>/что-то</code> могут стоять встроенная команда, bundled skill, custom skill проекта или вход во внешнюю интеграцию. Поэтому смотреть нужно не на косую черту, а на источник, scope и жизненный цикл.
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+<li><strong>Чем built-in command отличается от bundled skill?</strong><br>
+ Built-in command управляет сессией и продуктом: <code>/clear</code>, <code>/compact</code>, <code>/context</code>, <code>/status</code>. Bundled skill — готовая процедура работы из коробки: <code>/debug</code>, <code>/review</code>, <code>/simplify</code>. Первая меняет состояние разговора, второй производит содержательный результат: анализ, ревью, план.
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+<li><strong>Как практически понять, является ли команда базовой?</strong><br>
+ Открыть <code>/help</code> в текущем проекте, а затем проверить команду в пустом или чистом репозитории. Осталась — вероятно, базовая; исчезла — это проектное расширение из <code>.claude/</code>. Если команда явно связана с workflow, стоит заглянуть в <code>.claude/skills/</code> и найти её <code>SKILL.md</code>.
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+<li><strong>Почему <code>/issue-analysis</code> исчезает в другом репозитории и как проверять такие команды безопасно?</strong><br>
+ <code>/issue-analysis</code> — custom skill Workflow Kit, а не встроенная команда Claude Code. В репозитории без этого skill её нет. Новые и подсмотренные команды лучше проверять в песочнице: создать ветку <code>sandbox/commands</code>, убедиться в чистом <code>git status</code>, а затем сравнивать поведение в проекте и пустом репозитории. Конфликт имён тоже возможен, поэтому проектные команды не называют слишком общо.
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+<li><strong>Почему slash-команда — это интерфейс, а не сущность, и какие источники команд бывают?</strong><br>
+ Запись <code>/name</code> может быть встроенной командой (<code>/clear</code>, <code>/compact</code>, <code>/context</code>), bundled skill (<code>/debug</code>, <code>/review</code>, <code>/simplify</code>), проектным или личным skill (<code>/issue-analysis</code>) либо точкой входа во внешнюю интеграцию (<code>/jira</code>). Источник и доступность зависят от версии и окружения, поэтому команду проверяют через <code>/help</code> и в чистом репозитории.
+→ <a href="lecture2/index.html">Лекция 2</a>
+</li>
+</ol>
+<h2>Лекция 3 — от prompt к skill</h2>
+<ol start="11">
+<li><strong>Когда повторяемый prompt пора повышать до skill?</strong><br>
+ Когда процедура повторяется по одной схеме, имеет понятный вход, понятный выход и способ проверки результата. Если каждый раз меняется контекст и тип результата или вы переписываете половину запроса, устойчивой процедуры ещё нет — skill только замаскирует неопределённость.
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Чем skill принципиально отличается от <code>CLAUDE.md</code> и rule?</strong><br>
+ <code>CLAUDE.md</code> хранит общие правила проекта, rule — локальное ограничение для части проекта. Skill — повторяемая процедура: триггер, вход, шаги, результат, ограничения и проверка. Он отвечает на вопрос «как выполнить workflow?», а не «какое правило действует всегда?».
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Какой минимальный контракт должен описывать skill?</strong><br>
+ Пять вещей: когда использовать, что подать на вход, что считать готовым результатом, что делать нельзя и как проверить результат. Если это нельзя объяснить человеческим языком, красивый <code>SKILL.md</code> не спасёт. Skill должен описывать одну процедуру, а не анализ, реализацию и ревью одновременно.
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Какой артефакт создаёт <code>issue-analysis</code> и какие уровни жизни бывают у skill?</strong><br>
+ <code>issue-analysis</code> превращает входящий issue в <code>TASK_SPEC.md</code> с целью, scope, non-goals, критериями приёмки и планом проверки, не начиная реализацию. Skill может жить в личном scope, на уровне проекта или в общем командном Workflow Kit. Начинать лучше с личного эксперимента, затем переносить в проект после доказанной пользы и review.
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+<li><strong>Когда skill не нужен и лучше оставить обычный prompt?</strong><br>
+ Если задача разовая, у процедуры нет устойчивого входа и выхода или результат нельзя проверить, skill только замаскирует неопределённость. Skill нужен, когда одна и та же схема повторяется, есть понятные вход, выход, ограничения и способ проверки результата.
+→ <a href="lecture3/index.html">Лекция 3</a>
+</li>
+</ol>
+<h2>Лекция 4 — SKILL.md</h2>
+<ol start="16">
+<li><strong>Из каких двух частей состоит <code>SKILL.md</code>?</strong><br>
+ Из frontmatter — YAML-блока метаданных: имя, описание, когда использовать, ограничения и при необходимости инструменты. И body — markdown-тела с целью, порядком действий, ожидаемым результатом и запретами. Frontmatter помогает распознать skill, body объясняет процедуру человеку и модели.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Какие поля skill базовые и чем плохи расплывчатые <code>description</code> и <code>when_to_use</code>?</strong><br>
+ Базовые: <code>name</code>, <code>description</code>, <code>when_to_use</code>, вход, ожидаемый результат и ограничения. <code>name</code> должен быть коротким, <code>description</code> — одной конкретной фразой о ценности, <code>when_to_use</code> — описывать триггер. «Помогает с задачами» и «использовать при анализе» не помогают выбрать skill в нужный момент.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Что должно быть в теле skill и какие запреты особенно важны?</strong><br>
+ Цель, порядок работы, ожидаемый результат и ограничения. Для <code>issue-analysis</code> результат — <code>TASK_SPEC.md</code> плюс открытые вопросы; запрещено менять код, начинать реализацию, выдавать догадки за факты и писать «готово» без структуры спецификации. Конкретные шаги полезнее философии «думай глубоко».
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Какой стартовый режим вызова и прав рекомендуется для нового skill?</strong><br>
+ Ручной запуск, пока skill новый и не проверен. Минимальные инструменты под задачу: для <code>issue-analysis</code> достаточно чтения и поиска, без права редактировать проект. Автопредложение и расширение прав подключают позже, когда skill стабилизируется. Чужой <code>SKILL.md</code> читают по вопросам: когда запускать, что на вход, что вернуть, что запрещено, какие права.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Как читать чужой <code>SKILL.md</code> и на какие пять вопросов он должен отвечать?</strong><br>
+ Когда его запускать (<code>when_to_use</code>), что он получает на вход, какой конкретный артефакт возвращает, что ему запрещено и какой минимальный набор прав и инструментов. Читать нужно сверху вниз: метаданные, цель и порядок, результат, запреты и права; если ответы размыты — skill не готов.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+</ol>
+<h2>Лекция 5 — dynamic context и supporting files</h2>
+<ol start="21">
+<li><strong>Почему skill не должен оставаться только текстом <code>SKILL.md</code>?</strong><br>
+ Статический текст зависит от того, что вы вручную приложили к запросу. Skill становится системой, когда рядом есть аргументы, шаблоны, примеры, references и dynamic context. Тогда он стабильно выдаёт один и тот же артефакт, а не импровизирует при каждом запуске.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>Что такое dynamic context и какой контекст считается лишним?</strong><br>
+ Dynamic context — сигналы текущей задачи и проекта: текст issue, аргументы, 2–5 релевантных файлов, результаты <code>grep</code>, diff, тесты, шаблон. Лишний контекст — вся кодовая база, старые логи и обсуждения «на всякий случай»: они не делают модель мудрее, а создают контекстную кашу.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>Зачем нужны supporting files и почему раздутый <code>SKILL.md</code> — плохой признак?</strong><br>
+ Supporting files отделяют процедуру от материалов: шаблоны задают формат, examples показывают хороший результат, references хранят справку, scripts собирают сигналы. <code>SKILL.md</code> остаётся коротким и ревьюируемым. Если всё свалено в один файл, обновлять и проверять skill становится тяжело; раздутость обычно означает, что материалы не разложены по местам.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>По каким вопросам проверяют качество skill и как он усиливает <code>issue-analysis</code>?</strong><br>
+ Проверяют: понятен ли триггер, ясен ли вход и выход, есть ли evidence-first поведение, ограничены ли инструменты, не раздут ли <code>SKILL.md</code>, экономен ли контекст и можно ли ревьюить результат. <code>issue-analysis</code> усиливают аргументами, поиском 2–5 релевантных файлов, шаблоном <code>TASK_SPEC</code>, примерами и явным разделением facts и assumptions.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>Чем skill выигрывает у обычного prompt, когда нужны материалы и актуальные данные?</strong><br>
+ Skill хранит повторяемую процедуру в версионируемом артефакте, подтягивает dynamic context из текущей задачи и проекта и держит шаблоны, примеры и скрипты в supporting files, а не раздувает <code>SKILL.md</code>. Это даёт стабильный результат и review, тогда как prompt каждый раз собирается заново и легко теряет детали.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+</ol>
+<h2>Дополнительные вопросы — Skill Creator, /git-commit и dynamic context</h2>
+<ol start="26">
+<li><strong>Как создать skill через Skill Creator и что проверить после генерации?</strong><br>
+ Добавьте marketplace (<code>/plugin marketplace add anthropics/claude-plugins-official</code>), затем вызовите Skill Creator через <code>/skill-creator</code> или попросите Claude создать skill. После генерации проверьте план файлов, <code>SKILL.md</code>, <code>description</code>, тело, supporting files и права. Сгенерированный skill — черновик, а не истина: его нужно прочитать и протестировать.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Что входит в безопасный <code>/git-commit</code> skill?</strong><br>
+ <code>disable-model-invocation: true</code>, <code>argument-hint</code>, аргументы, <code>allowed-tools</code> для status/diff/add/commit/show, <code>Best Practices</code>, <code>Git Safety Protocol</code>, <code>Current Context</code> с <code>!</code>-командами и <code>Result</code>. Запрещены push, <code>--amend</code>, <code>--no-verify</code> и изменение <code>git config</code>; при чувствительных файлах skill останавливается.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Чем body, <code>allowed-tools</code>, <code>disallowed-tools</code> и <code>permissions.deny</code> отличаются по силе?</strong><br>
+ Body задаёт процедуру и просьбы, но не является техническим ограничением. <code>allowed-tools</code> предодобряет инструменты, <code>disallowed-tools</code> убирает их из пула skill, а <code>permissions.deny</code> в <code>settings.json</code> задаёт жёсткий запрет проекта. <code>allowed-tools</code> не заменяет deny и не является sandbox.
+→ <a href="lecture4/index.html">Лекция 4</a>
+</li>
+<li><strong>Как работают <code>${CLAUDE_SKILL_DIR}</code>, <code>!</code>-блоки и <code>scripts/</code> и зачем ограничивать размер <code>SKILL.md</code>?</strong><br>
+ <code>${CLAUDE_SKILL_DIR}</code> указывает на каталог установленного skill, поэтому шаблоны и скрипты подключаются переносимо. <code>!</code>-блоки выполняют команды при вызове skill автоматически — только безопасные и без секретов. Скрипты в <code>scripts/</code> детерминированно собирают сигналы; <code>SKILL.md</code> держат коротким (ориентир — до ~500 строк), а материалы выносят в supporting files.
+→ <a href="lecture5/index.html">Лекция 5</a>
+</li>
+<li><strong>Что делает практика <code>/prompt-improve</code> и как проверить её результат?</strong><br>
+ Skill принимает сырое задание и возвращает структуру «роль — контекст — задача — ограничения — формат» плюс before/after. Он не запускает Git, не меняет файлы, не добавляет секреты и задаёт 1–3 вопроса при нехватке данных. Проверка — минимум три реальных черновика, видимый before/after и отсутствие выдуманных требований.
+→ <a href="../practice/index.html">Практика</a>
+</li>
+</ol>
+<h2>Статус</h2>
+<ul>
+<li>30 вопросов покрывают все 5 лекций уровня 9 и практику <code>/prompt-improve</code>: 25 базовых по лекциям и 5 дополнительных.
+</li>
+<li>Ответы уже есть в конспектах; блок только собирает и связывает их.
+</li>
+<li>При изменении формулировок в лекциях этот файл нужно обновлять вместе с ними.
+</li>
+</ul>
+<footer>Уровень 9 · Claude Code · контрольные вопросы</footer>
   </main>
 </body>
 </html>

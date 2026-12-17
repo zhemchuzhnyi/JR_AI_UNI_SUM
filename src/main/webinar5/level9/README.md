@@ -12,4 +12,4 @@
 
 ## Контрольные вопросы
 
-- [25 вопросов по уровню 9](CONTROL_QUESTIONS.html)
+- [30 вопросов по уровню 9](CONTROL_QUESTIONS.html)

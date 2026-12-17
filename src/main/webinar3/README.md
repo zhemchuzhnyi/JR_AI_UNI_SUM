@@ -26,8 +26,8 @@
 
 ## Контрольные вопросы
 
-- [Уровень 5 — 22 вопроса](level5/CONTROL_QUESTIONS.html)
-- [Уровень 6 — 22 вопроса](level6/CONTROL_QUESTIONS.html)
+- [Уровень 5 — 30 вопросов](level5/CONTROL_QUESTIONS.html)
+- [Уровень 6 — 30 вопросов](level6/CONTROL_QUESTIONS.html)
 
 ## Статус синхронизации
 

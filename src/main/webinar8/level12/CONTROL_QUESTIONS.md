@@ -1,6 +1,6 @@
 # Уровень 12 — контрольные вопросы
 
-Контрольный блок по 5 лекциям уровня 12 и практике вебинара 8: 25 открытых вопросов с короткими ответами и ссылками на конспекты. Вопросы синхронизированы с презентацией: tools и least privilege, scoped skills/MCP/memory, context и worktree isolation, output contract, lifecycle и evaluation.
+Контрольный блок по 5 лекциям уровня 12 и практике вебинара 8: 30 открытых вопросов — 25 базовых и 5 прикладных сценариев — с короткими ответами и ссылками на конспекты. Вопросы синхронизированы с презентацией: tools и least privilege, scoped skills/MCP/memory, context и worktree isolation, output contract, lifecycle и evaluation.
 
 ## Лекция 1 — tools и permissions
 
@@ -112,9 +112,31 @@
     Когда он шумит больше, чем помогает, экономит меньше времени, чем отнимает на разбор output, или дублируется другой ролью. Можно сузить роль до tester-lite, оставить для конкретных зон или честно пометить deprecated и удалить. Это нормальная инженерная развилка, а не поражение.<br>
     → [Лекция 5](lecture5/index.html)
 
+## Прикладные сценарии
+
+26. **У агента `tester` в инструкции стоят `Edit` и `Write` на весь репозиторий. Что нарушено и как исправить?**<br>
+    Нарушен least privilege и разделение L1 (права сессии) и L2 (tools агента). Tester должен читать код, тесты и логи, запускать тестовые команды и при необходимости писать только тестовые файлы; `Edit`/`Write` на production надо убрать, сузить scoped skills/MCP/memory и проверить контракт результата.<br>
+    → [Лекция 1](lecture1/index.html)
+
+27. **Агенту нужны данные из issue tracker и документации. Нужно ли давать все MCP и широкие skills?**<br>
+    Нет: capabilities привязывают к роли по минимуму. Для issue tracker лучше read-only scoped MCP с `list/get/search`, для docs — узкий docs-lookup или read-only источник; scoped skill не даёт новых прав и отвечает за процедуру. Начинать стоит с ручного сценария и read-only.<br>
+    → [Лекция 2](lecture2/index.html)
+
+28. **Агент проводит рискованный эксперимент с файлами, пока основная сессия продолжает работу. Какая изоляция нужна?**<br>
+    Если эксперимент меняет файлы — worktree isolation (отдельная рабочая папка и ветка), чтобы основной diff и Git-состояние остались чистыми. Context isolation (subagent или отдельная сессия) защищает рассуждения основной сессии; для рискованных edits часто нужны обе изоляции.<br>
+    → [Лекция 3](lecture3/index.html)
+
+29. **Агент вернул «всё проверил, тесты зелёные» без деталей. Какой контракт вы ожидали и какое решение принять?**<br>
+    Ожидался output contract: summary, findings/severity, evidence с `file:line`, assumptions/uncertainty, open questions, changed files и verdict. Без evidence результат нельзя принять: вернуть на rework или запросить evidence; при неопределённости — не считать проверку доказанной.<br>
+    → [Лекция 4](lecture4/index.html)
+
+30. **Tester-агент часто выдаёт ложные находки и однажды изменил production-код. Какие критерии оценки и lifecycle-действия?**<br>
+    Оценить correctness, source anchoring, scope discipline, severity, false positives, missed issues, unwanted edits и human time saved. Это failure modes hallucinated findings и over-permissioned agent: сузить tools и контракт, добавить кейсы и проверку, выпустить новую версию с `CHANGELOG.md`; если шум не уменьшается — упростить или deprecate.<br>
+    → [Лекция 5](lecture5/index.html)
+
 ## Статус
 
-- 25 вопросов покрывают все 5 лекций уровня 12.
-- Вопросы синхронизированы с презентацией вебинара 8: tools/least privilege, scoped skills/MCP/memory, isolation, output contract, lifecycle/evaluation.
-- Практика вебинара вынесена отдельно: [file2md](../practice/index.html).
+- 30 вопросов покрывают все 5 лекций уровня 12 и практику вебинара 8: 25 базовых и 5 прикладных сценариев.
+- Вопросы синхронизированы с презентацией: tools и permissions, scoped capabilities, isolation, output contract, lifecycle и evaluation.
+- Практика вебинара вынесена отдельно: [workflow kit](../practice/index.html).
 - При изменении лекций этот файл нужно обновлять вместе с ними.
