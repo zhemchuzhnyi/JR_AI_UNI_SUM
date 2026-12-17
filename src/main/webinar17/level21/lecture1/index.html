@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Claude Code в non-interactive mode: три точки участия в delivery, bounded run, structured output, узкие permissions, примеры claude -p и границы применимости.">
+  <title>Claude Code — 21 уровень, лекция 1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Non-interactive mode</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">21 уровень · лекция 1</div>
+    </header>
+
+    <div class="lead">
+      В delivery loop Claude — не автопилот merge/release, а рабочее звено: получил вход, выполнил ограниченную задачу, вернул структурированный артефакт, уступил место проверке.
+    </div>
+
+    <section>
+      <h2>1. Claude Code за пределами локальной сессии</h2>
+      <p>Когда вы только начинаете работать с Claude Code, его легко зафиксировать в голове как «помощника в терминале»: дали задачу, получили diff, проверили тесты — готово. Но работа не кончается на «ну, кажется, готово». Изменение должно дожить до build, проверок, CI, иногда до release pipeline. Здесь Claude участвует уже не в написании кода, а в доставке результата.</p>
+      <p>Важно не переоценить его роль. В delivery loop он не автопилот, который сам рулит merge, release и тем более production. Его роль прозаичнее и потому ценнее: он силён там, где сырой материал — diff, лог, changelog, список файлов — надо быстро превратить в проверяемый артефакт. Дальше он для меня <strong>рабочее звено software delivery loop</strong>: не хозяин, не судья, не человек-оркестр. Получил вход, выполнил ограниченную задачу, вернул результат, уступил место проверке.</p>
+    </section>
+
+    <section>
+      <h2>2. Три точки участия Claude в delivery workflow</h2>
+      <p>В delivery loop у Claude три точки участия: разные по контексту, риску и по тому, кто после него решает.</p>
+      <table>
+        <thead><tr><th>Точка участия</th><th>Что Claude может делать</th><th>Что Claude не должен делать</th></tr></thead>
+        <tbody>
+          <tr><td>Локально</td><td>анализировать diff, помогать с диагностикой, готовить черновик описания изменений, подсказывать команды проверки</td><td>принимать решение о merge, менять проект без понятных границ, работать с широкими правами «на всякий случай»</td></tr>
+          <tr><td>В CI</td><td>разбирать логи падения, суммировать результаты job, формировать структурированный отчёт для человека или системы</td><td>«магически чинить pipeline», запускать рискованные действия без review, обходить проверки</td></tr>
+          <tr><td>В release pipeline</td><td>готовить draft release notes, сводку изменений, черновик документации, сводный diff между версиями</td><td>деплоить в production, выполнять destructive ops, работать с секретами без строгих границ</td></tr>
+        </tbody>
+      </table>
+      <p>На примере Commerce OS: локально Claude соберёт описание текущего diff после фикса бага в сортировке refund-запросов. В CI получит <code>build.log</code> или <code>test.log</code> и вернёт короткую классификацию причины падения. В release pipeline соберёт черновик release notes по изменениям, уже прошедшим проверки. Полезен везде — владельцем финального решения нигде.</p>
+      <div class="callout">Локально Claude помогает думать быстрее, в CI — видеть яснее, в release — оформлять понятнее. Ответственность остаётся у человека и детерминированных проверок.</div>
+    </section>
+
+    <section>
+      <h2>3. Non-interactive mode и обычная сессия</h2>
+      <p><strong>Non-interactive mode</strong> — тот же Claude Code, но запущенный не как длительная интерактивная сессия с диалогом, а как ограниченный одноразовый прогон из скрипта, терминальной команды или CI job. Вход, выход, рамки — и после завершения он не живёт своей жизнью, как бесконечный чат обо всём.</p>
+      <table>
+        <thead><tr><th>Признак</th><th>Интерактивная сессия</th><th>Non-interactive run</th></tr></thead>
+        <tbody>
+          <tr><td>Контекст</td><td>растёт по мере диалога</td><td>задаётся явно на входе</td></tr>
+          <tr><td>Память между шагами</td><td>есть внутри сессии</td><td>нет, каждый запуск отдельный</td></tr>
+          <tr><td>Формат работы</td><td>explore → discuss → adjust</td><td>input → run → output</td></tr>
+          <tr><td>Лучший сценарий</td><td>исследование, планирование, неоднозначная задача</td><td>узкая повторяемая операция</td></tr>
+          <tr><td>Тип результата</td><td>разговор + возможные правки</td><td>файл, JSON, markdown, короткая сводка</td></tr>
+          <tr><td>Кто проверяет</td><td>человек по ходу диалога</td><td>человек или CI после завершения</td></tr>
+        </tbody>
+      </table>
+      <p>Новичков это поначалу раздражает: кажется, будто Claude «ничего не помнит». Но в delivery workflow забывчивость — преимущество. Запуск воспроизводим: вы знаете вход и ожидаемый выход и повторяете позже. Не разговор у доски, а лабораторная работа: положили образец, получили измерение, записали результат.</p>
+      <p>Часто для такого режима используют команду вроде <code>claude -p</code>, но синтаксис, флаги и набор опций меняются от версии к версии. Важнее понять модель: один запуск, узкие права, явный выходной артефакт и нулевая романтика — это non-interactive mode.</p>
+    </section>
+
+    <section>
+      <h2>4. Паттерн bounded run: сердце всей схемы</h2>
+      <p>Главный паттерн лекции: <strong>input → bounded Claude run → structured output → human or CI review</strong>. Чем меньше у запуска скрытых допущений, лишних инструментов и туманного «ну он как-нибудь разберётся», тем легче его повторить, проверить и встроить.</p>
+      <pre><code>Входные данные: diff, log, changelog
+  → ограниченный запуск Claude
+  → структурированный результат: markdown, JSON, summary
+  → проверка человеком или CI</code></pre>
+      <table>
+        <thead><tr><th>Часть контракта</th><th>Вопрос</th><th>Пример для Commerce OS</th></tr></thead>
+        <tbody>
+          <tr><td>Вход</td><td>что именно подаём Claude</td><td><code>git diff</code>, <code>build.log</code>, список merged PR</td></tr>
+          <tr><td>Границы</td><td>что ему разрешено использовать</td><td>только чтение входных данных, иногда одна узкая команда</td></tr>
+          <tr><td>Ожидаемый выход</td><td>в каком виде нужен результат</td><td>5 bullets, JSON с классификацией падения, краткая сводка</td></tr>
+          <tr><td>Точка проверки</td><td>кто принимает результат</td><td>разработчик локально или владелец job</td></tr>
+        </tbody>
+      </table>
+      <p>Хороший bounded run возвращает структурированный результат, а не поток сознания на полстраницы. «Кажется, проблема где-то в окружении» годится за кофе, но бесполезно для CI. А <code>{"тип_падения":"environment","вероятная_причина":"не совпадает версия Java"}</code> уже предметно.</p>
+      <p>Такой контракт удобно фиксировать в <code>EVIDENCE_LOG.md</code> — не ради бюрократии, а чтобы спустя два дня не вспоминать, что давали на вход и почему получили именно это.</p>
+    </section>
+
+    <section>
+      <h2>5. Узкие permissions для scripted Claude</h2>
+      <p>Раз запуск неинтерактивный, кажется, что ради удобства можно дать прав побольше: пусть и diff посмотрит, и файл поправит, и тесты запустит, и на всякий случай всё сам починит. Проблема в том, что scripted run почти всегда живёт без вас рядом. Значит, его границы должны быть <strong>уже</strong>, чем у интерактивной сессии, а не шире.</p>
+      <p>Интерактивная сессия — поход с рюкзаком, где вы идёте рядом. Non-interactive run — ручная кладь в аэропорту: ничего лишнего, всё предсказуемо.</p>
+      <table>
+        <thead><tr><th>Соблазн</th><th>Почему это плохая идея</th><th>Более безопасный вариант</th></tr></thead>
+        <tbody>
+          <tr><td>дать полный доступ к Bash</td><td>запуск сможет сделать слишком многое</td><td>разрешить только конкретный источник входа или одну узкую команду</td></tr>
+          <tr><td>разрешить широкое редактирование</td><td>можно получить неконтролируемый diff</td><td>режим только чтения или вывод в отдельный файл</td></tr>
+          <tr><td>использовать обычные учётные данные разработчика</td><td>риск утечки и лишнего доступа</td><td>отдельные CI-секреты с минимальными правами</td></tr>
+          <tr><td>позволить внешние действия сразу после результата</td><td>пропадает review boundary</td><td>сначала structured output, потом проверка человеком</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>суммировать diff — редактирование не нужно;</li>
+        <li>классифицировать лог падения — секреты и сетевые интеграции не нужны;</li>
+        <li>собрать черновик release notes — про production знать незачем.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>6. Один Claude на трёх этапах delivery</h2>
+      <p>Представим Commerce OS, где вы локально исправили баг с неправильной сортировкой refund-запросов. Issue, plan, небольшой diff, локальные тесты, проверка. Начинающий говорит: «Ну всё, код готов». Опытный спрашивает: «Как это изменение дойдёт до review, CI и релизной заметки?»</p>
+      <ol>
+        <li><strong>Локально</strong> — bounded run, который код не трогает: получает текущий diff и возвращает короткий черновик описания для review.</li>
+        <li><strong>В CI</strong> — одна job падает, например из-за расхождения окружения. Вместо ритуала «перезапустить и молиться» Claude получает входной лог и классифицирует причину в фиксированном формате. По ней человек решает: code issue, dependency issue или environment drift.</li>
+        <li><strong>В release pipeline</strong> — ещё один bounded run для черновика заметки: какие изменения попали, какие риски закрыты, что упомянуть в документации.</li>
+      </ol>
+      <p>Во всех трёх случаях Claude один и тот же. Меняются вход, границы и ожидаемый выход. Отсюда взрослая мысль: delivery automation редко выигрывает от «суперумного универсального агента» и почти всегда — от повторяемых узких сценариев. Workflow Kit тут кстати: в нём удобно фиксировать такие шаблоны как переиспользуемые практики команды.</p>
+      <pre><code>{
+  "тип_падения": "environment",
+  "вероятная_причина": "в CI используется другая версия Java",
+  "проверить": ["./gradlew --version", "java -version"],
+  "следующий_шаг": "сверить runner и локальное окружение"
+}</code></pre>
+      <div class="callout">Это ещё не исправление. И в этом его сила. Сначала ясность, потом действие.</div>
+    </section>
+
+    <section>
+      <h2>7. Маленькие примеры non-interactive запуска</h2>
+      <p>Точные флаги и доступные опции проверяйте через <code>claude --help</code>: синтаксис меняется от версии к версии. Важен паттерн, не заклинание.</p>
+      <p>Первый пример — локальный черновик summary по текущему diff. Claude оформляет уже сделанное изменение, а не пишет код вместо вас.</p>
+      <pre><code>claude -p "Кратко опиши текущий diff в 5 пунктах для review." \
+  --allowed-tools "Bash(git diff:*)" \
+  &gt; tmp/pr-summary.md
+
+cat tmp/pr-summary.md
+# - Исправлена сортировка refund-запросов
+# - Добавлен regression test для inbox
+# - Поведение вне refund-сценария не изменено</code></pre>
+      <p>Второй пример — анализ <code>build.log</code> без редактирования проекта.</p>
+      <pre><code>cat build.log | claude -p \
+  "Классифицируй причину падения и верни JSON с полями тип_падения, вероятная_причина, следующий_шаг." \
+  &gt; tmp/ci-failure.json
+
+cat tmp/ci-failure.json
+# {"тип_падения":"dependency","вероятная_причина":"lockfile устарел","следующий_шаг":"обновить зависимости и повторить job"}</code></pre>
+      <p>Третий пример — запись в <code>EVIDENCE_LOG.md</code>, чтобы запуск не превратился в «мы что-то там делали, кажется, в четверг»:</p>
+      <pre><code>## delivery-run
+- цель: черновик summary по diff
+- вход: `git diff HEAD~1..HEAD`
+- режим: non-interactive, read-only
+- выход: `tmp/pr-summary.md`
+- проверка: разработчик читает diff и правит summary вручную</code></pre>
+      <p>Такие кусочки малы, проверяемы и не требуют веры в магию. Если automation идёт не туда, остаётся понятный след: вход, ожидаемый выход, review-точка.</p>
+    </section>
+
+    <section>
+      <h2>8. Границы применимости non-interactive</h2>
+      <p>Non-interactive mode отличный, но не универсальный: хорош, где задача узкая, повторяемая и с понятной формой результата. Если задача туманная, нужна серия уточнений, исследование кода и обсуждение подходов — интерактивная сессия честнее.</p>
+      <table>
+        <thead><tr><th>Лучше non-interactive</th><th>Лучше интерактивная сессия</th></tr></thead>
+        <tbody>
+          <tr><td>краткий summary diff</td><td>исследование незнакомого модуля</td></tr>
+          <tr><td>классификация лога падения</td><td>поиск root cause в нескольких слоях системы</td></tr>
+          <tr><td>draft release notes</td><td>обсуждение архитектурного варианта</td></tr>
+          <tr><td>короткий markdown/JSON output</td><td>неоднозначная задача с вопросами и уточнениями</td></tr>
+        </tbody>
+      </table>
+      <p>Это различие спасает от частой ошибки: упаковать в scripted run задачу, которая ещё не до конца понятна. Тогда запуск возвращает банальности или гадает, а вы злитесь на «бесполезный ИИ». Проблема не в Claude, а в режиме.</p>
+      <div class="callout">Чёткий вход, узкая цель, понятный формат выхода и ясная review-точка — non-interactive run к месту. Задача пока похожа на разговор, а не на процедуру — оставайтесь в интерактивной сессии.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Claude Code в delivery loop — рабочее звено, а не автопилот merge/release/production.</li>
+        <li>Три точки участия: локально (думать быстрее), CI (видеть яснее), release (оформлять понятнее).</li>
+        <li>Локально Claude помогает с diff, диагностикой, черновиком описания и командами проверки.</li>
+        <li>В CI Claude разбирает логи и суммирует job, но не «магически чинит pipeline» и не обходит проверки.</li>
+        <li>В release Claude готовит draft release notes и документацию, но не деплоит в production и не делает destructive ops.</li>
+        <li>Non-interactive mode — одноразовый ограниченный запуск из скрипта, команды или CI job.</li>
+        <li>Интерактивная сессия: вход в диалог; non-interactive: input → run → output.</li>
+        <li>Забывчивость non-interactive run — преимущество: запуск воспроизводим.</li>
+        <li><code>claude -p</code> и флаги зависят от версии; проверяйте <code>claude --help</code>.</li>
+        <li>Bounded run: input → bounded Claude run → structured output → human/CI review.</li>
+        <li>Контракт bounded run: вход, границы, ожидаемый выход, точка проверки.</li>
+        <li>Хороший выход — структурированный markdown/JSON с фиксированными полями, а не поток сознания.</li>
+        <li>Scripted run требует более узких permissions, чем интерактивная сессия.</li>
+        <li>Не давайте полный Bash, широкое редактирование и обычные учётные данные разработчика без нужды.</li>
+        <li>Суммирование diff не требует редактирования; классификация лога не требует секретов.</li>
+        <li>Один Claude на трёх этапах: локально summary diff, в CI классификация лога, в release draft notes.</li>
+        <li>Delivery automation выигрывает от узких повторяемых сценариев, а не от универсального агента.</li>
+        <li>Контракт запуска фиксируйте в EVIDENCE_LOG.md: цель, вход, режим, выход, проверка.</li>
+        <li>Non-interactive подходит для узких повторяемых задач с понятным выходом.</li>
+        <li>Для исследования, root cause в нескольких слоях и обсуждения архитектуры нужна интерактивная сессия.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> спроектировать два bounded non-interactive run для delivery workflow: локальный черновик summary по diff и классификацию CI-лога в JSON.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>В отдельной учебной папке создайте <code>DELIVERY_RUNS.md</code> и два вымышленных входа: <code>diff.patch</code> с небольшим изменением refund-сортировки и <code>build.log</code> с ошибкой окружения или зависимости. Не используйте реальные секреты и production-логи.</li>
+        <li>Опишите контракт каждого запуска: вход, границы/разрешённые инструменты, ожидаемый структурированный выход (markdown или JSON с фиксированными полями), точку проверки человеком.</li>
+        <li>Напишите команды запуска в стиле <code>claude -p</code> с узкими <code>--allowed-tools</code>: для summary — только чтение diff; для анализа лога — чтение stdin без редактирования. Проверьте актуальный синтаксис через <code>claude --help</code>; если CLI недоступен, оставьте команды как план и явно пометьте.</li>
+        <li>Выполните один run на вымышленном входе или вручную составьте ожидаемый структурированный выход. Проверьте, что результат читается как артефакт (5 bullets или JSON с нужными полями), а не как поток сознания.</li>
+        <li>Добавьте запись в <code>EVIDENCE_LOG.md</code> по шаблону: цель, вход, режим, выход, кто и как проверяет. Убедитесь, что permissions узкие, редактирование проекта не разрешено, а review boundary остаётся у человека или CI.</li>
+      </ol>
+      <p class="muted"><strong>Если CLI или нужная версия недоступны:</strong> план и пример выхода составляются вручную с пометкой симуляции.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Для каждого запуска описаны вход, границы, выход и review-точка.</li>
+        <li>Разрешённые инструменты узкие: нет полного Bash и широкого редактирования.</li>
+        <li>Выход структурирован: markdown-список или JSON с фиксированными полями.</li>
+        <li>В <code>EVIDENCE_LOG.md</code> есть цель, вход, режим, выход и проверка.</li>
+        <li>Нет реальных секретов, production-логов и destructive-команд.</li>
+        <li>Для локального summary Claude не трогает код; для CI-анализа не нужны секреты.</li>
+        <li>Запуск воспроизводим: при том же входе ожидается тот же формат выхода.</li>
+        <li>Если CLI или нужная версия недоступны, план и пример выхода составлены вручную с пометкой симуляции.</li>
+        <li>Нет реальных изменений в рабочем проекте.</li>
+      </ul>
+    </section>
+
+    <footer>21 уровень · лекция 1. Один вход, ограниченный запуск, структурированный выход, human/CI review. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level21.lecture01?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
