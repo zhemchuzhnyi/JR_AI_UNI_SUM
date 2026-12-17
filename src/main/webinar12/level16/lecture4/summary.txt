@@ -220,6 +220,8 @@ Bash-правку файла, который Claude до этого правил
 4. Для Layer 3 перечислите действия, требующие человека: merge в main, deploy, config/secrets, destructive commands, внешние write-actions. Назначьте владельца зоны.
 5. Заполните `parallel-session-log.md` для двух треков: какие Layer 1/2/3 прошли, где merge paused, какое решение принято. Проверьте, что ни один high-risk шаг не одобрен только hook’ом или CI.
 
+**Если Claude Code недоступен:** заполните артефакты вручную по тем же критериям.
+
 **Проверка:**
 - В `CHECKPOINTS.md` есть все три слоя и их участники.
 - Layer 1 содержит plan, scope, diff и targeted checks.
