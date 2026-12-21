@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="GitHub Actions: переносимая схема CI — граница проверки, workflow-файл, PR-check, bounded Claude run, permissions, artifacts и паттерн для GitLab, Jenkins и Bitbucket.">
+  <title>Claude Code — 21 уровень, лекция 3</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture2/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+    </nav>
+    <header>
+      <div class="eyebrow">GitHub Actions: переносимая схема CI</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">21 уровень · лекция 3</div>
+    </header>
+
+    <div class="lead">
+      CI — это не набор заклинаний конкретного провайдера, а граница проверки: событие запускает job на временном runner’е, job получает ограниченные credentials, внутри выполняется bounded Claude run, сохраняются логи и artifacts, а решение остаётся за человеком.
+    </div>
+
+    <section>
+      <h2>1. Вы учите не GitHub, а границу проверки</h2>
+      <p>Когда новички впервые видят GitHub Actions, кажется, что весь CI — это странный YAML с непонятными заклинаниями. Полезно отпустить эту мысль: лекция показывает не тайный язык GitHub, а переносимую инженерную схему. GitHub Actions выбран потому, что Commerce OS живёт в GitHub — так PR и workflow-файлы живут в одном репозитории.</p>
+      <p>После того как локальный setup и diagnostics собраны в воспроизводимый набор артефактов, нужен механизм, который прогонит тот же контракт на удалённом runner’е. Сначала — каркас job: event, runner, permissions, artifacts; build, smoke и test checks внутри него добавляются потом.</p>
+      <p>Главный паттерн CI:</p>
+      <pre><code>pull_request или другой CI event
+  → job на runner
+  → limited credentials
+  → bounded Claude run
+  → logs и artifacts
+  → human review</code></pre>
+      <p>Для разработчика это важнее списка YAML-ключей. Держите в голове четыре вопроса:</p>
+      <ol>
+        <li>Что запускается?</li>
+        <li>С какими правами?</li>
+        <li>Что сохраняется как evidence?</li>
+        <li>Кто читает результат и принимает решение?</li>
+      </ol>
+      <p>YAML и версии actions меняются, у другого провайдера поля будут другими — эти вопросы остаются.</p>
+      <p>Отдельно разведите <strong>CI event</strong> и <strong>hook event</strong>. <code>pull_request</code> — внешнее событие платформы GitHub, оно не связано с hooks Claude Code, которые настраивались внутри локального workflow. Слово «event» обманчиво: это разные системы и разные уровни автоматизации.</p>
+    </section>
+
+    <section>
+      <h2>2. Workflow — это файл, а не магия</h2>
+      <p>Самый полезный способ подружиться с GitHub Actions — перестать смотреть на workflow как на магический объект. Это просто файл в репозитории: он живёт в Git, проходит diff review, меняется маленькими шагами и должен быть понятен следующему человеку, который его откроет.</p>
+      <p>Первый артефакт обычно лежит по пути <code>.github/workflows/pr-check.yml</code>. Минимальный скелет:</p>
+      <pre><code># .github/workflows/pr-check.yml
+name: PR Check
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest</code></pre>
+      <p>Здесь нет ничего мистического:</p>
+      <ul>
+        <li><code>name</code> — имя сценария в интерфейсе GitHub;</li>
+        <li><code>on</code> — когда запускаться (у нас <code>pull_request</code> в <code>main</code>);</li>
+        <li><code>jobs</code> — что делать (пока одна job <code>verify</code> на машине <code>ubuntu-latest</code>).</li>
+      </ul>
+      <p>Основные термины на человеческом языке:</p>
+      <table>
+        <thead><tr><th>Термин</th><th>Простыми словами</th></tr></thead>
+        <tbody>
+          <tr><td>workflow</td><td>Сценарий целиком, файл с инструкцией</td></tr>
+          <tr><td>event</td><td>Что запускает сценарий</td></tr>
+          <tr><td>job</td><td>Отдельный исполнитель внутри сценария</td></tr>
+          <tr><td>step</td><td>Один конкретный шаг job</td></tr>
+          <tr><td>runner</td><td>Временная машина, где всё реально запускается</td></tr>
+          <tr><td>artifact</td><td>Сохранённый файл-результат, который потом можно скачать и проверить</td></tr>
+        </tbody>
+      </table>
+      <p>Ключевая мысль: <strong>runner — чистая временная машина</strong>. Это не ваш ноутбук, не машина тимлида и не «тот сервер, где всё настроено три года назад». Поэтому reproducible setup из прошлой лекции здесь особенно важен: если проект собирается только на одном «счастливом» ноутбуке, CI быстро разоблачит эту легенду.</p>
+      <p>YAML требует аккуратности с отступами: вложенность задаётся пробелами, табуляция и случайные отступы — частая причина глупых ошибок. Слева ключ, справа значение, структура — пробелами.</p>
+    </section>
+
+    <section>
+      <h2>3. Собираем первый PR-check для Commerce OS</h2>
+      <p>Первый полезный workflow для Commerce OS — каркас CI job, который живёт в PR, получает код, проверяет его в чистой среде и оставляет понятный след. В глубину build и test automation пока не идём.</p>
+      <p>Обычно job начинается с checkout, ограничения прав и таймаута:</p>
+      <pre><code>permissions:
+  contents: read
+  pull-requests: write # нужно только если хотим писать комментарий в PR
+timeout-minutes: 15
+steps:
+  - uses: actions/checkout@v4</code></pre>
+      <p>Здесь сразу несколько инженерных решений:</p>
+      <ul>
+        <li><strong><code>contents: read</code></strong> — принцип минимальных привилегий: job только читает код и запускает проверки, лишних прав не даём.</li>
+        <li><strong><code>pull-requests: write</code></strong> нужен не всегда. Пока вы сохраняете отчёт как artifact, а не пишете комментарий в PR, его можно убрать. Сначала evidence, публикация — потом.</li>
+        <li><strong><code>timeout-minutes: 15</code></strong> — не декоративная строка. Зависшая job не должна молотить бесконечно, особенно когда внутри есть Claude step: сетевые проблемы, странный prompt или подвисший install-step. Таймаут делает pipeline предсказуемым.</li>
+      </ul>
+      <p>Дальше в job обычно идут шаги подготовки окружения и запуска базовых команд проекта. Важный принцип: <strong>CI повторяет локальный базовый workflow команды, а не изобретает свои ритуалы</strong>. Если локально одни команды, а в CI другие, получите два параллельных мира: «локально зелено» и «в CI красно».</p>
+      <p>Именно поэтому прошлая лекция про reproducible setup была фундаментом: README, package scripts, Gradle-команды, compose-конфиги и CI должны смотреть в одну сторону. Если они разойдутся, Claude будет анализировать не код, а последствия человеческой несогласованности.</p>
+    </section>
+
+    <section>
+      <h2>4. Bounded Claude run внутри job</h2>
+      <p>Теперь самое интересное место лекции. Здесь легко соскользнуть в фантазию: «добавим строчку, и CI станет сам умным инженером». Не станет. Claude в CI — тот же <strong>bounded run</strong>, что и раньше, только теперь внутри job на удалённой машине.</p>
+      <p>Практически нужны две вещи:</p>
+      <ol>
+        <li>На runner доступен сам Claude CLI.</li>
+        <li>Настроена аутентификация через secret.</li>
+      </ol>
+      <p>Способ установки и вызова разный — install-step, готовый image, action-обёртка; точный синтаксис зависит от версии. Важен факт: без CLI и без аутентификации Claude step не существует.</p>
+      <p>Чтобы bounded run не превратился в магию, вход должен быть явным: job сначала готовит input artifact — diff или log. Claude в CI не «сам понимает PR», он анализирует конкретный файл, который положил рядом предыдущий step.</p>
+      <p>Минимальный пример шагов:</p>
+      <pre><code>- name: Подготовить diff как входной артефакт
+  run: git show --stat --patch --format=medium HEAD &gt; pr.diff
+
+- name: Краткий разбор diff через Claude
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+  run: |
+    cat pr.diff | claude -p "Суммируй изменения и выдели 3 риска" &gt; pr-review.md</code></pre>
+      <p>Пример нужно читать правильно. Сначала job выделяет diff в файл, потом bounded run превращает именно этот вход в отчёт. Флаг и prompt заучивать не нужно: точный синтаксис non-interactive режима и опций сверяйте через <code>claude --help</code> и документацию версии, которая стоит в CI. Устойчивый навык другой: у шага явный secret, понятная цель и структурированный результат в файле, а не болтовня в stdout.</p>
+      <p>С логами так же: вместо <code>pr.diff</code> job кладёт рядом <code>ci-failure.log</code>.</p>
+      <p>Очень полезно не закапывать длинный prompt в YAML. Ведите CI-промпт как отдельный артефакт Workflow Kit — файлом под версионным контролем. CI-файл остаётся коротким, а изменение промпта видно как нормальный diff в markdown-файле, а не внутри строки на полэкрана.</p>
+      <p>И ещё ограничение: <strong>Claude step в PR-check по умолчанию работает только на чтение</strong> — анализирует diff, суммирует, выделяет риски. Не мечтайте в первом же workflow о pipeline, который сам себя чинит, правит код, пушит коммиты и извиняется перед коллегами. Это не обучение CI, а приглашение хаоса в репозиторий.</p>
+      <p>У bounded run должен быть узкий вход. Не «прочитай весь репозиторий и подумай о прекрасном», а «проанализируй текущий diff» или «разбери конкретный лог падения job». Claude хорош не когда ему дают весь мир, а когда дают правильно вырезанный кусок мира.</p>
+    </section>
+
+    <section>
+      <h2>5. Логи, артефакты и человеческое решение</h2>
+      <p>После завершения job остаются два основных типа evidence:</p>
+      <ul>
+        <li><strong>лог</strong> отвечает на вопрос «что происходило во время выполнения»;</li>
+        <li><strong>артефакт</strong> отвечает на вопрос «какой файл-результат мы сохранили после».</li>
+      </ul>
+      <p>Если Claude step записал отчёт в <code>pr-review.md</code>, сохраните его как artifact:</p>
+      <pre><code>- name: Сохранить отчёт как артефакт
+  uses: actions/upload-artifact@v4
+  with:
+    name: pr-review
+    path: pr-review.md</code></pre>
+      <p>Теперь файл скачивается из интерфейса Actions и спокойно читается — лучше, чем выискивать фразы в длинном логе между setup-step, checkout-step и служебными сообщениями runner. Для человека удобнее markdown, для следующего слоя автоматизации просите у Claude JSON.</p>
+      <p>Психологически важный момент: зелёная job и даже хороший Claude-отчёт <strong>не дают автоматического разрешения на merge</strong>. CI даёт evidence, но не снимает ответственность с разработчика. Зелёная галочка коварна: создаётся ощущение, что система всё решила за вас. На деле она сказала: «Вот результат проверки. Теперь прочитайте и примите решение».</p>
+      <div class="callout">Если страшно сразу давать workflow право писать комментарии в PR — это нормальный страх. Начните с artifact: спокойнее и для безопасности, и для обучения.</div>
+      <p>Команда привыкнет к формату отчёта и поймёт, что хочет видеть от Claude, — тогда аккуратно двигайтесь к автоматической публикации summary в pull request.</p>
+    </section>
+
+    <section>
+      <h2>6. Паттерн в GitLab, Jenkins, Bitbucket</h2>
+      <p>После этой лекции вы знаете не только GitHub Actions, но и почти любой другой CI — на уровне инженерной модели. Синтаксис отличается, но схема переносится почти напрямую:</p>
+      <table>
+        <thead><tr><th>Смысл</th><th>GitHub Actions</th><th>GitLab CI</th><th>Jenkins</th><th>Bitbucket Pipelines</th></tr></thead>
+        <tbody>
+          <tr><td>Триггер</td><td><code>on:</code></td><td>pipeline trigger / rules</td><td>webhook / trigger</td><td>pipeline trigger</td></tr>
+          <tr><td>Единица работы</td><td>job</td><td>job</td><td>stage или step</td><td>step</td></tr>
+          <tr><td>Временная машина</td><td>runner</td><td>runner</td><td>agent/node</td><td>runner</td></tr>
+          <tr><td>Секреты</td><td><code>secrets.*</code></td><td>CI/CD variables</td><td>credentials</td><td>repository variables</td></tr>
+          <tr><td>Артефакты</td><td>upload-artifact</td><td><code>artifacts:</code></td><td>archiveArtifacts</td><td>artifacts</td></tr>
+        </tbody>
+      </table>
+      <p>Если завтра вы придёте в команду, где не GitHub, а GitLab или Jenkins, учиться с нуля не придётся. Нужно будет перевести знакомые вопросы на новый диалект: что здесь считается event, где задаются permissions или secrets, как сохраняются artifacts, где человек читает evidence.</p>
+      <p>Это и есть <strong>durable skill</strong>: не «я помню, как выглядел <code>checkout@v4</code>», а «я понимаю, как устроена граница CI: что запускается, с какими правами, что Claude делает внутри job, какой результат остаётся после выполнения и где человек принимает решение». С таким пониманием GitHub Actions перестаёт быть набором YAML-файлов и становится нормальным инженерным инструментом, который переносится из проекта в проект.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>CI — это граница проверки, а не бренд GitHub Actions: событие → job → limited credentials → bounded Claude run → logs/artifacts → human review.</li>
+        <li>Четыре вопроса к любому CI: что запускается, с какими правами, что сохраняется как evidence, кто читает результат.</li>
+        <li>CI event (<code>pull_request</code>) и hook event Claude Code — разные системы и уровни автоматизации.</li>
+        <li>Workflow — обычный файл в Git, который проходит diff review и должен быть понятен следующему.</li>
+        <li>Основные термины: workflow, event, job, step, runner, artifact.</li>
+        <li>Runner — чистая временная машина; reproducible setup из локальной среды обязателен.</li>
+        <li>В YAML важны пробелы и отступы; табуляция — частая причина ошибок.</li>
+        <li>Минимальные привилегии: <code>contents: read</code>, <code>pull-requests: write</code> только когда действительно нужно писать комментарий в PR.</li>
+        <li><code>timeout-minutes</code> делает job предсказуемой и защищает от зависших шагов.</li>
+        <li>CI должен повторять локальный базовый workflow, а не изобретать отдельные ритуалы.</li>
+        <li>Claude step в CI требует CLI на runner’е и аутентификацию через secret.</li>
+        <li>Вход для bounded run готовится явно: diff или log из предыдущего step.</li>
+        <li>Точный синтаксис <code>claude -p</code> и флагов проверяйте через <code>claude --help</code>, он зависит от версии.</li>
+        <li>Длинный CI-промпт храните отдельным версионируемым файлом, а не внутри YAML.</li>
+        <li>В PR-check Claude step по умолчанию должен быть read-only: анализ, summary, риски — без правок кода и push.</li>
+        <li>Вход должен быть узким: конкретный diff или конкретный лог, а не весь репозиторий.</li>
+        <li>Лог показывает, что происходило; artifact сохраняет файл-результат для проверки.</li>
+        <li>Отчёт Claude сохраняйте как artifact (<code>upload-artifact@v4</code>); markdown — для человека, JSON — для автоматизации.</li>
+        <li>Зелёная job и отчёт Claude не дают разрешения на merge: evidence есть, решение за человеком.</li>
+        <li>Начинайте с artifact, а не с автоматических комментариев в PR.</li>
+        <li>Схема CI переносится на GitLab CI, Jenkins и Bitbucket Pipelines; меняется только диалект терминов.</li>
+        <li>Durable skill — умение перевести вопросы о trigger, permissions, artifacts и human review на любой CI-провайдер.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> собрать минимальный PR-check workflow для учебного проекта: ограниченные права, явный вход, bounded Claude run, artifact и точка человеческого решения.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте отдельную учебную папку <code>ci-boundary-practice</code> с небольшим git-репозиторием: <code>README.md</code>, один текстовый файл проекта и <code>EVIDENCE_LOG.md</code>. Сделайте коммит, затем измените одну строку в ветке и подготовьте вымышленный <code>pr.diff</code>. Используйте только фейковые данные и никаких реальных секретов.</li>
+        <li>Создайте файл <code>.github/workflows/pr-check.yml</code> с каркасом: <code>name</code>, <code>on: pull_request</code> для <code>main</code>, job <code>verify</code> на <code>ubuntu-latest</code>, <code>permissions: contents: read</code>, <code>timeout-minutes: 15</code>, шаг <code>actions/checkout@v4</code>, шаг подготовки <code>pr.diff</code> и шаг bounded Claude run, который пишет <code>pr-review.md</code>. Не добавляйте <code>pull-requests: write</code>, пока отчёт сохраняется только как artifact.</li>
+        <li>Вынесите текст CI-промпта в отдельный файл <code>ci/prompts/pr-review.md</code> под версионным контролем. Промпт должен требовать анализа только <code>pr.diff</code>, краткого summary и трёх рисков; правки кода и push запрещены.</li>
+        <li>Добавьте шаг <code>actions/upload-artifact@v4</code> для <code>pr-review.md</code>. Проверьте YAML на отступы, убедитесь, что секрет берётся из <code>secrets.*</code> и нигде не записан значением, а вход ограничен одним файлом.</li>
+        <li>Проверьте идею вручную: если Claude CLI доступен, выполните локальный аналог шага <code>cat pr.diff | claude -p ... &gt; pr-review.md</code>; если CLI или GitHub Actions недоступны, составьте ожидаемый <code>pr-review.md</code> и опишите симуляцию запуска. Запишите в <code>EVIDENCE_LOG.md</code>, что именно подавали на вход, какие права были у job, где artifact и кто проверяет отчёт. При желании переведите таблицу терминов на GitLab CI или Jenkins.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или GitHub Actions недоступны:</strong> выполните шаги 1–5 вручную в редакторе: проверьте YAML, напишите ожидаемый <code>pr-review.md</code> как симуляцию и явно пометьте, что запуск не выполнялся. Критерии проверки те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Workflow содержит <code>name</code>, <code>on</code>, <code>jobs</code>, runner и timeout.</li>
+        <li>Права минимальны: <code>contents: read</code>; <code>pull-requests: write</code> не добавлен без необходимости.</li>
+        <li>Вход для Claude явный и узкий: <code>pr.diff</code> или <code>ci-failure.log</code>.</li>
+        <li>Claude step не имеет права менять код или пушить; промпт вынесен в отдельный файл.</li>
+        <li>Секрет не закоммичен и передаётся через <code>secrets.*</code>.</li>
+        <li>Отчёт <code>pr-review.md</code> сохраняется как artifact и понятен человеку.</li>
+        <li>В <code>EVIDENCE_LOG.md</code> отмечено, кто читает результат и принимает решение.</li>
+        <li>Симуляция явно помечена, если реальный запуск не выполнялся.</li>
+        <li>Вы можете объяснить, что в схеме соответствует event, job, runner, credentials, bounded run, artifact и human review в другом CI.</li>
+      </ul>
+    </section>
+
+    <footer>21 уровень · лекция 3. GitHub Actions как граница проверки: event → job → bounded Claude run → artifact → human review; схема переносится на другие CI. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level21.lecture03?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

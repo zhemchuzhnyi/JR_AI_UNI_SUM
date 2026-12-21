@@ -24,7 +24,7 @@
 - **Вебинар 14** — уровень 18, лекции 1–5: controlled implementation loop, debugging/root cause analysis, bug fixing с regression evidence, commit/PR packaging и diff-based verification с L1 review; отдельная практика «три diff», 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 14](src/main/webinar14/COVERAGE.md).
 - **Вебинар 15** — уровень 19, лекции 1–5: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review; практика ShelfWise pipeline, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 15](src/main/webinar15/COVERAGE.md).
 - **Вебинар 16** — уровень 20, лекции 1–5: verification harness, behavior preservation, characterization, safe incremental loop и архитектурный refactoring/приёмка PR; практика DeliveryQuoteService, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 16](src/main/webinar16/COVERAGE.md).
-- **Вебинар 17** — уровень 21, лекции 1–2: Claude Code в non-interactive mode и Environment diagnostics (воспроизводимый setup, evidence, EVIDENCE_LOG.md, diagnostic request); презентация ожидается.
+- **Вебинар 17** — уровень 21, лекции 1–3: Claude Code в non-interactive mode, Environment diagnostics (воспроизводимый setup, evidence, diagnostic request) и GitHub Actions как переносимая схема CI; презентация ожидается.
 
 ## Навигация
 
