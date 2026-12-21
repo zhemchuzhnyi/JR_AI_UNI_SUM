@@ -8,4 +8,8 @@
 - [Лекция 4 — Build и packaging automation](lecture4/index.html)
 - [Лекция 5 — Тесты в CI и разбор падений](lecture5/index.html)
 
+## Контрольные вопросы
+
+- [30 контрольных вопросов уровня 21](CONTROL_QUESTIONS.html)
+
 Презентация вебинара 17: ожидается.

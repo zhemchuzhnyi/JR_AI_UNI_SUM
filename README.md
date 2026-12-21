@@ -24,7 +24,7 @@
 - **Вебинар 14** — уровень 18, лекции 1–5: controlled implementation loop, debugging/root cause analysis, bug fixing с regression evidence, commit/PR packaging и diff-based verification с L1 review; отдельная практика «три diff», 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 14](src/main/webinar14/COVERAGE.md).
 - **Вебинар 15** — уровень 19, лекции 1–5: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review; практика ShelfWise pipeline, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 15](src/main/webinar15/COVERAGE.md).
 - **Вебинар 16** — уровень 20, лекции 1–5: verification harness, behavior preservation, characterization, safe incremental loop и архитектурный refactoring/приёмка PR; практика DeliveryQuoteService, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 16](src/main/webinar16/COVERAGE.md).
-- **Вебинар 17** — уровень 21, лекции 1–5: Claude Code в non-interactive mode, Environment diagnostics, GitHub Actions как переносимая схема CI, Build/packaging automation и Тесты в CI с разбором падений; презентация ожидается.
+- **Вебинар 17** — уровень 21, лекции 1–5: Claude Code в non-interactive mode, Environment diagnostics, GitHub Actions как переносимая схема CI, Build/packaging automation и Тесты в CI с разбором падений; 30 контрольных вопросов; презентация ожидается.
 
 ## Навигация
 
@@ -70,3 +70,7 @@
 - [Вебинар 11, уровень 15 — 30 вопросов](src/main/webinar11/level15/CONTROL_QUESTIONS.md)
 - [Вебинар 12, уровень 16 — 30 вопросов](src/main/webinar12/level16/CONTROL_QUESTIONS.md)
 - [Вебинар 13, уровень 17 — 30 вопросов](src/main/webinar13/level17/CONTROL_QUESTIONS.md)
+- [Вебинар 14, уровень 18 — 30 вопросов](src/main/webinar14/level18/CONTROL_QUESTIONS.md)
+- [Вебинар 15, уровень 19 — 30 вопросов](src/main/webinar15/level19/CONTROL_QUESTIONS.md)
+- [Вебинар 16, уровень 20 — 30 вопросов](src/main/webinar16/level20/CONTROL_QUESTIONS.md)
+- [Вебинар 17, уровень 21 — 30 вопросов](src/main/webinar17/level21/CONTROL_QUESTIONS.md)
