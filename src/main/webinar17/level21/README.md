@@ -6,5 +6,6 @@
 - [Лекция 2 — Environment diagnostics](lecture2/index.html)
 - [Лекция 3 — GitHub Actions: переносимая схема CI](lecture3/index.html)
 - [Лекция 4 — Build и packaging automation](lecture4/index.html)
+- [Лекция 5 — Тесты в CI и разбор падений](lecture5/index.html)
 
 Презентация вебинара 17: ожидается.

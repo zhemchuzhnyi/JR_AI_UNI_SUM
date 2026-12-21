@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Тесты в CI и разбор падений: локальные проверки и CI verification, test job, классификация красных job, diagnostic request, targeted rerun, flaky-тесты и controlled fix.">
+  <title>Claude Code — 21 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Тесты в CI и разбор падений</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">21 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      Локальный успех и воспроизводимое доказательство для команды — не одно и то же. CI превращает проверки в удалённую границу доверия: job выполняет те же команды в стандартной среде, а красный лог — это не приговор, а первый сигнал, который нужно классифицировать, разобрать и исправить минимальным diff.
+    </div>
+
+    <section>
+      <h2>1. «У меня работает» — это ещё не доказательство</h2>
+      <p>До этого момента проверки запускались рядом с вами: терминал, IDE, иногда контейнер — быстро и с отличной обратной связью. Но для команды этого мало: локальный успех и воспроизводимое доказательство для всех — не одно и то же, даже если очень хочется верить в обратное.</p>
+      <p>В packaging-примере фокус был сужен до одного сервиса, чтобы собрать образ и пройти smoke-check. Теперь возвращаемся к обычному PR-уровню Commerce OS: те же build и smoke-проверки становятся частью общей backend-проверки и разбора красных job.</p>
+      <p>Когда вы запускаете <code>./gradlew test</code> на своей машине, вы получаете локальный verification harness: поймать ошибку до коммита. Но в pull request важно уже не то, что видели вы, а то, что увидит любой в стандартной среде. Так появляется <strong>CI как remote verification boundary</strong>.</p>
+      <p>Чтобы не путаться в терминах:</p>
+      <table>
+        <thead><tr><th>Понятие</th><th>На какой вопрос отвечает</th><th>Где живёт</th></tr></thead>
+        <tbody>
+          <tr><td>Локальные проверки</td><td>Что я проверяю локально до push?</td><td>Ваш ноутбук, локальный контейнер, IDE</td></tr>
+          <tr><td>CI verification</td><td>Как те же проверки автоматически доказываются в общей среде?</td><td>CI runner</td></tr>
+          <tr><td>Human review / merge decision</td><td>Что команда делает с этим доказательством?</td><td>Review и правила merge</td></tr>
+        </tbody>
+      </table>
+      <p>Лекция про <strong>CI verification</strong>: не «кто разрешил merge», а «какие проверки автоматически выполнились и что они доказали».</p>
+      <p>На практике это спасает от заклинания «works on my machine». У вас локально прогрет кэш, выставлены переменные окружения, база поднята со вчерашнего вечера. CI получает пустую чистую среду и честно отвечает: «Ваш проект без ручной магии не поднимается». Он не вредничает — он впервые говорит вам правду.</p>
+      <p>Поэтому автоматизация тестов в CI — не дубль локальной работы, а её взрослая версия: те же проверки в стандартной среде, где команда доверяет результату, а не вашему настроению.</p>
+    </section>
+
+    <section>
+      <h2>2. Job начинается с вопроса «какие доказательства нам нужны»</h2>
+      <p>Когда слышишь «автоматизация тестов в CI», в голове часто рождается страшный YAML на пол-экрана. Начинайте не с синтаксиса, а с вопроса: <strong>какие доказательства нужны после каждого PR в Commerce OS?</strong> Ответите — и job перестаёт быть древним манускриптом.</p>
+      <p>Для обычного backend-изменения минимальный набор доказательств такой:</p>
+      <ul>
+        <li>модульные тесты проходят;</li>
+        <li>интеграционные тесты проходят;</li>
+        <li>приложение собирается в артефакт;</li>
+        <li>smoke-check показывает, что сервис хотя бы стартует.</li>
+      </ul>
+      <p>Не потому, что мы любим запускать побольше команд, а потому что каждая отвечает за свой слой доверия.</p>
+      <p>Сердцевина test job без служебных деталей платформы:</p>
+      <pre><code>jobs:
+  verify-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./gradlew test
+      - run: ./gradlew integrationTest
+      - run: ./gradlew bootJar</code></pre>
+      <p>Это намеренно короткий фрагмент. Рядом в реальном workflow будут checkout, настройка Java, кеширование и, возможно, тестовая база. Но если показать всё сразу, начинающие перестают видеть главное: <strong>job превращает договорённости о проверках в повторяемые команды</strong>.</p>
+      <p>Те же проверки локально читаются почти по-человечески:</p>
+      <pre><code>./gradlew test            # unit и сервисные тесты
+./gradlew integrationTest # HTTP, база и конфигурация
+./gradlew bootJar         # приложение собирается в jar</code></pre>
+      <p>После сборки полезно добавить маленький smoke-check:</p>
+      <pre><code>java -jar build/libs/commerce-os.jar &amp;   # сервис стартует в фоне
+curl -s http://localhost:8080/actuator/health
+# {"status":"UP"}</code></pre>
+      <p>У набора проверок земная логика:</p>
+      <table>
+        <thead><tr><th>Проверка</th><th>Что она доказывает</th><th>Что обычно означает её падение</th></tr></thead>
+        <tbody>
+          <tr><td><code>test</code></td><td>Отдельные классы и сервисы ведут себя ожидаемо</td><td>Ошибка в коде или в ожиданиях теста</td></tr>
+          <tr><td><code>integrationTest</code></td><td>Слои приложения правильно работают вместе</td><td>Проблема в API, базе, конфигурации, сценарии</td></tr>
+          <tr><td><code>bootJar</code></td><td>Проект собирается в артефакт</td><td>Ошибка в зависимостях, сборке или конфигурации</td></tr>
+          <tr><td>smoke check</td><td>Приложение стартует и отвечает на базовый запрос</td><td>Проблема в запуске, портах, env vars, health endpoint</td></tr>
+        </tbody>
+      </table>
+      <p>Если PR затрагивает ещё и фронтенд Next.js, рядом обычно живёт похожий frontend job с <code>npm ci</code>, тестами и своим smoke-сценарием. Логика не меняется: каждая команда — не просто действие, а маленькое доказательство.</p>
+      <p>Точные имена steps, версии actions и синтаксис провайдера CI меняются. Навык — понимать структуру job, а детали сверять в документации вашей платформы. Учите идею, а не влюбляйтесь в случайную строку YAML.</p>
+    </section>
+
+    <section>
+      <h2>3. Красный крестик — не приговор, а первый сигнал</h2>
+      <p>Самый бесполезный способ смотреть на CI — увидеть красный крестик и подумать: «Ну всё, pipeline меня ненавидит». Логи почти всегда честны: редко изящны, иногда шумны, но говорят, что именно пошло не так. Ищите не весь красный, а <strong>первый осмысленный сигнал</strong>.</p>
+      <p>Хорошее правило для начала: не читайте лог сверху вниз как роман. Сначала найдите упавший step, затем первую содержательную ошибку внутри него, а уже потом — контекст. CI тянет длинный шлейф вторичных ошибок, но корень сидит в первых строках.</p>
+      <p>Например, такой фрагмент довольно прозрачен:</p>
+      <pre><code>&gt; Task :integrationTest FAILED
+RefundInboxApiTest &gt; shouldReturnNewestRefundFirst() FAILED
+org.opentest4j.AssertionFailedError:
+expected: &lt;REF-103&gt; but was: &lt;REF-101&gt;</code></pre>
+      <p>А это уже другая история:</p>
+      <pre><code>npm ERR! code EUSAGE
+npm ERR! `npm ci` can only install packages when package-lock.json is in sync</code></pre>
+      <p>Оба лога красные. Первый — про поведение приложения или теста, второй — про несинхронизированный lockfile. Одинаковый цвет, совершенно разные проблемы.</p>
+      <p>Удобная классификация падений:</p>
+      <table>
+        <thead><tr><th>Тип падения</th><th>Как обычно выглядит</th><th>С чего начинать</th></tr></thead>
+        <tbody>
+          <tr><td>code</td><td>Assertion, exception, неверный ответ сервиса</td><td>Смотреть изменённый код и affected files</td></tr>
+          <tr><td>test</td><td>Неверный тестовый сценарий, устаревшее ожидание</td><td>Проверить, тест правда выражает нужное поведение</td></tr>
+          <tr><td>environment</td><td>Не поднялся сервис, неверный порт, missing env</td><td>Сверить конфигурацию job и runtime-переменные</td></tr>
+          <tr><td>dependency</td><td><code>npm ci</code>, Gradle, lockfile, несовместимые версии</td><td>Проверить lockfile и зависимости в PR</td></tr>
+          <tr><td>flaky</td><td>То падает, то проходит без изменений</td><td>Подтвердить нестабильность и зафиксировать evidence</td></tr>
+          <tr><td>infrastructure</td><td>Runner умер, сеть отвалилась, timeout платформы</td><td>Проверить статус платформы и повторить после восстановления</td></tr>
+          <tr><td>permissions</td><td>Access denied, token missing, forbidden</td><td>Смотреть secrets, токены и права job</td></tr>
+        </tbody>
+      </table>
+      <p>Классификация нужна не ради красивой таблички, а ради минимального следующего шага. Ошиблись с типом — чините не то. Lockfile mismatch иногда «исправляют» правкой application-кода — эффект, как если бы вы чинили чайник перестановкой стульев на кухне.</p>
+      <p>Отдельная хитрость — разница между <strong>code</strong> и <strong>test</strong>. Продукт осознанно поменялся, а тест ждёт старое поведение — это test failure. Тест выражает правильное бизнес-правило, а код его нарушил — это code failure, даже если упал тест. Спрашивайте не «что упало последним», а «где источник ошибки ближе всего к исправлению».</p>
+    </section>
+
+    <section>
+      <h2>4. Просите разбор, а не починку</h2>
+      <p>Когда CI падает, руки чешутся написать Claude: «Почини pipeline». Желание понятное, результат обычно печальный: агент азартно трогает код, конфиги, тесты, иногда полпроекта — и в diff уже не понять, где закончился диагноз и начался творческий порыв. <strong>Сначала просите разбор, а не починку.</strong></p>
+      <p>Шаблон запроса:</p>
+      <pre><code>Analyze this CI failure log.
+Вернуть:
+1. failure type,
+2. likely root cause,
+3. file/command evidence,
+4. minimal fix plan,
+5. what to rerun after fix.
+Do not edit code yet.</code></pre>
+      <p>Последняя строка — <code>Do not edit code yet</code> — особенно важна: она тормозит цикл поспешных патчей, когда Claude видит красный лог и решает немедленно спасать мир. Нам пока не нужен герой. Нужен внимательный аналитик.</p>
+      <p>Результат анализа лучше не держать только в голове или в чате. Его стоит сразу зафиксировать в <code>EVIDENCE_LOG.md</code>, чтобы у PR была понятная история:</p>
+      <pre><code>## Сбой CI
+- Тип: dependency
+- Шаг: `npm ci`
+- Доказательство: `package-lock.json` не синхронизирован с `package.json`
+- Минимальный фикс: пересобрать lockfile и закоммитить его
+- Повторный запуск: только `verify-frontend`</code></pre>
+      <p>Через час вы уже не помните, почему rerun делали только для одного job; через неделю весь эпизод — туман. <code>EVIDENCE_LOG.md</code> нужен, чтобы из тумана оставался инженерный след.</p>
+      <p>В командах с Workflow Kit такой шаблон часто превращают в маленький reusable skill. Но и без него сам контракт анализа делает работу спокойнее: Claude перестаёт быть «автоматическим ремонтником» и становится аккуратным помощником по первичному разбору.</p>
+    </section>
+
+    <section>
+      <h2>5. Один зелёный rerun ничего не «починил»</h2>
+      <p>Отдельная ловушка CI — лечить симптомы. Упал тест? Временно закомментируем. Со второго раза прошло? Наверное, всё нормально. Так заводятся самые неприятные призраки: проблемы вроде исчезли, но возвращаются в неудобный момент. Обычно ночью. Обычно перед релизом.</p>
+      <p>После классификации нужен спокойный алгоритм:</p>
+      <pre><code>CI упал → классифицируем тип падения → фиксируем evidence
+  → делаем минимальный фикс → повторяем только нужный job
+  → обновляем EVIDENCE_LOG.md</code></pre>
+      <p>Ключевое слово — <strong>только нужный</strong>. Поменяли backend-сортировку и упал <code>verify-backend</code> — нет смысла гонять весь pipeline с unrelated jobs. Targeted rerun экономит время и делает диагностику честнее: проверяется ровно та гипотеза, которую только что исправили.</p>
+      <table>
+        <thead><tr><th>Тип падения</th><th>Что обычно исправляем</th><th>Что обычно повторяем</th></tr></thead>
+        <tbody>
+          <tr><td>code / test</td><td>Код или сам тест</td><td>Конкретный job, где упал тест</td></tr>
+          <tr><td>dependency</td><td>Lockfile, версия зависимости, конфиг сборки</td><td>Связанный backend или frontend job</td></tr>
+          <tr><td>environment</td><td>Env vars, сервисы, порты, запуск</td><td>Job с этой средой</td></tr>
+          <tr><td>permissions</td><td>Token, secrets, права job</td><td>Job после обновления прав</td></tr>
+          <tr><td>flaky</td><td>Сначала подтверждаем нестабильность</td><td>Один адресный rerun проблемного job</td></tr>
+          <tr><td>infrastructure</td><td>Обычно ничего в коде</td><td>После восстановления иногда весь workflow</td></tr>
+        </tbody>
+      </table>
+      <p>Про flaky-тесты важно понимать неприятную, но полезную вещь: единичный успешный rerun не «исправил» проблему, он лишь показал, что тест бывает нестабильным. Тест без изменения кода то падает, то проходит — это технический долг, его надо явно зафиксировать. CI существует, чтобы отделять удачу от инженерии.</p>
+      <div class="callout">Поэтому «временно выключить тест» почти всегда худшее решение. Сломанный как инструмент тест чините или изолируйте осознанно и заметно, а не убирайте тихо с дороги.</div>
+      <p>Оно сладкое, потому что даёт мгновенный зелёный pipeline. Но взамен вы лишаетесь датчика, который пытался сказать правду.</p>
+    </section>
+
+    <section>
+      <h2>6. Сценарий: от красного job к фиксу</h2>
+      <p>Приземлим всё на знакомый Commerce OS и баг, который уже встречался: в inbox возвратов свежие refund-заявки должны идти первыми. Разработчик исправил сортировку, локально глянул данные — вроде красиво. PR ушёл, CI вернул красный <code>verify-backend</code>.</p>
+      <p>Лог в GitHub Actions:</p>
+      <pre><code>&gt; Task :integrationTest FAILED
+RefundInboxApiTest &gt; shouldReturnNewestRefundFirst() FAILED
+expected: &lt;REF-103&gt; but was: &lt;REF-101&gt;</code></pre>
+      <p>Первый здравый шаг — не открывать пять файлов и не просить Claude «сделай как надо». Классифицируем падение как <strong>code</strong>: тест проверяет порядок элементов, а сервис сортирует неправильно.</p>
+      <p>Дальше даём Claude узкий запрос на анализ, а не на массовый ремонт. Claude возвращает: падение в порядке сортировки в <code>RefundInboxService</code>, тест выражает корректное бизнес-ожидание, минимальный фикс — обратная сортировка по <code>createdAt</code>, после фикса повторить только <code>verify-backend</code>.</p>
+      <p>Тест, который нас защищает:</p>
+      <pre><code>import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.junit.jupiter.api.Test;
+
+@Test
+void shouldReturnNewestRefundFirst() {
+    var ids = service.findRefundIdsForInbox();
+    assertEquals("REF-103", ids.get(0));
+}</code></pre>
+      <p>Минимальный фикс в сервисе:</p>
+      <pre><code>import static java.util.Comparator.comparing;
+
+return refunds.stream()
+    .sorted(comparing(RefundRequest::getCreatedAt).reversed())
+    .map(RefundRequest::getId)
+    .toList();</code></pre>
+      <p>Обратите внимание, чего здесь нет. Мы не трогали контроллер, не переписывали DTO, не меняли базу, не добавляли framework, не устраивали «небольшой рефакторинг заодно». Это <strong>controlled fix</strong>: один симптом, одна проверяемая причина, один понятный diff.</p>
+      <p>После фикса запись в <code>EVIDENCE_LOG.md</code>:</p>
+      <pre><code>## Сбой CI
+- Тип: code
+- Шаг: `integrationTest`
+- Доказательство: `RefundInboxApiTest` ожидал новый порядок, сервис сортировал по возрастанию
+- Минимальный фикс: обратная сортировка по `createdAt` в `RefundInboxService`
+- Повторный запуск: только `verify-backend`</code></pre>
+      <p>Теперь делаем адресный rerun именно backend job. Он проходит, а вместе с ним unit, integration и smoke — вместо локального «вроде починил» у вас удалённо воспроизводимое доказательство. CI перестаёт быть страшным красным крестиком и становится тем, чем должен быть: спокойным, строгим и полезным проверяющим, который одинаково видит ваш код сегодня, завтра и у любого другого в команде.</p>
+      <p>Когда тесты, build и разбор падений уже дают воспроизводимое доказательство, дальше естественно возникает вопрос о границах принятия решений: какие проверки становятся обязательными quality gates и какие артефакты должны переживать сам job.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>«У меня работает» — не доказательство для команды; CI даёт воспроизводимую проверку в стандартной среде.</li>
+        <li>Локальный verification harness ловит ошибку до коммита, CI verification доказывает результат в общей среде, human review решает, что с этим делать.</li>
+        <li>Job в CI начинается с вопроса «какие доказательства нужны после каждого PR?», а не с YAML.</li>
+        <li>Минимальный backend-набор доказательств: unit-тесты, integration-тесты, <code>bootJar</code>, smoke-check.</li>
+        <li>Каждая команда job — маленькое доказательство; её падение указывает на свой слой проблемы.</li>
+        <li>Точные имена steps и версии actions меняются — учите структуру job, детали сверяйте с документацией.</li>
+        <li>Красный лог читайте не как роман: сначала упавший step, затем первая содержательная ошибка, потом контекст.</li>
+        <li>Классифицируйте падения: code, test, environment, dependency, flaky, infrastructure, permissions.</li>
+        <li>Классификация нужна ради минимального следующего шага; ошиблись типом — чините не то.</li>
+        <li>Различайте code и test failure: где источник ошибки ближе к исправлению?</li>
+        <li>Сначала просите у Claude разбор, а не починку: failure type, root cause, evidence, minimal fix plan, what to rerun.</li>
+        <li><code>Do not edit code yet</code> останавливает поспешные патчи.</li>
+        <li>Результат разбора фиксируйте в <code>EVIDENCE_LOG.md</code>: тип, шаг, доказательство, минимальный фикс, что перезапустить.</li>
+        <li>Шаблон разбора можно оформить как reusable skill в Workflow Kit.</li>
+        <li>Один зелёный rerun не «починил» нестабильный тест — он лишь показал flaky.</li>
+        <li>После минимального фикса перезапускайте только нужный job, а не весь pipeline.</li>
+        <li>Flaky-тест — технический долг: подтвердите, зафиксируйте evidence, чините или изолируйте явно.</li>
+        <li>Не отключайте тест тихо ради зелёного pipeline: вы теряете датчик правды.</li>
+        <li>В сценарии Commerce OS падение <code>RefundInboxApiTest</code> было code failure в сортировке <code>RefundInboxService</code>.</li>
+        <li>Controlled fix — один симптом, одна проверяемая причина, один понятный diff без попутного рефакторинга.</li>
+        <li>После адресного rerun <code>verify-backend</code> получаем удалённо воспроизводимое доказательство, а не локальное «вроде починил».</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> разобрать учебный красный CI-job по циклу «первый сигнал → классификация → evidence → минимальный фикс → адресный rerun».</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте отдельную учебную папку <code>ci-triage-practice</code> с небольшим git-репозиторием: <code>README.md</code>, <code>EVIDENCE_LOG.md</code>, <code>logs/ci-failure.log</code> с вымышленным падением <code>RefundInboxApiTest</code> (<code>expected: &lt;REF-103&gt; but was: &lt;REF-101&gt;</code>) и несколькими шумными вторичными строками ниже, а также <code>logs/flaky-example.log</code> с тем же тестом, который то падает, то проходит без изменений. Используйте только фейковые данные.</li>
+        <li>Для каждого лога найдите упавший step и первую содержательную ошибку, классифицируйте тип падения и запишите минимальный следующий шаг. Для основного лога определите, это code или test failure, и объясните почему.</li>
+        <li>Сформулируйте узкий diagnostic request к Claude: вернуть failure type, likely root cause, file/command evidence, minimal fix plan, what to rerun; добавить <code>Do not edit code yet</code>. Если Claude CLI недоступен, выполните разбор вручную и оформите ожидаемый ответ как явно помеченную симуляцию.</li>
+        <li>Внесите минимальный controlled fix в вымышленном коде или плане: только сортировка по <code>createdAt</code> в обратном порядке для <code>RefundInboxService</code>, без изменений контроллера, DTO, базы и попутного рефакторинга. Запишите блок «Сбой CI» в <code>EVIDENCE_LOG.md</code>: тип, шаг, доказательство, минимальный фикс и какой job перезапустить.</li>
+        <li>Опишите targeted rerun только <code>verify-backend</code>, перечислите ожидаемые проходящие проверки (unit, integration, smoke) и отдельно решение по flaky-логу: одного зелёного rerun недостаточно, нестабильность нужно подтвердить и зафиксировать, тест нельзя тихо отключать. Если реальный CI недоступен, оформите rerun как симуляцию.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или CI недоступны:</strong> выполните шаги 1–5 вручную в редакторе, а диагностический запрос, план фикса и результаты rerun оформите как текстовую симуляцию с явной пометкой. Критерии проверки те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>Для каждого лога найден первый осмысленный сигнал, а не только последняя строка.</li>
+        <li>Тип падения классифицирован по таблице, следующий шаг минимален.</li>
+        <li>Для основного лога объяснено различие code/test failure.</li>
+        <li>Diagnostic request требует разбор до правок и содержит <code>Do not edit code yet</code>.</li>
+        <li>В <code>EVIDENCE_LOG.md</code> есть тип, шаг, доказательство, минимальный фикс и план повторного запуска.</li>
+        <li>Controlled fix меняет только нужную сортировку и не трогает соседние слои.</li>
+        <li>Перезапускается только нужный job, а не весь pipeline без причины.</li>
+        <li>Flaky-тест не объявлен исправленным после одного зелёного прогона и не отключён тихо.</li>
+        <li>Если реальный запуск не выполнялся, симуляция явно помечена.</li>
+      </ul>
+    </section>
+
+    <footer>21 уровень · лекция 5. CI — remote verification boundary: классифицируй падение, зафиксируй evidence, сделай controlled fix и перезапусти только нужный job. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level21.lecture05?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>
