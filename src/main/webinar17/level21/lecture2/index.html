@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Environment diagnostics: воспроизводимый локальный setup, сбор evidence, EVIDENCE_LOG.md, diagnostic request, три источника правды, .env.example и проверка гипотез.">
+  <title>Claude Code — 21 уровень, лекция 2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture1/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Environment diagnostics</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">21 уровень · лекция 2</div>
+    </header>
+
+    <div class="lead">
+      Локальный setup — это не личный ритуал «у меня вроде запустилось», а воспроизводимый контракт: понятные версии, зависимости, конфигурация, команда запуска и проверяемый результат. Claude Code полезен в диагностике только тогда, когда получает наблюдаемые сигналы, узкую задачу и границу «сначала диагноз, потом правки».
+    </div>
+
+    <section>
+      <h2>1. «Всё сломалось, помоги» — это не задача</h2>
+      <p>Когда проект не стартует, особенно вечером, хочется написать: «Claude, всё сломалось, помоги». Такая фраза сообщает о настроении, но почти ничего — о состоянии проекта. Claude не экстрасенс: он не видит ваш shell, не угадывает версию Java и не читает лог силой воли. Ему нужны наблюдаемые сигналы.</p>
+      <p>В delivery-контуре действует тот же контракт, что и в non-interactive mode: <strong>явный вход, узкая задача, проверяемый ответ</strong>. Он ломается там, где вместо данных вы отдаёте чистую эмоцию.</p>
+      <p>Плохо:</p>
+      <pre><code>Проект не запускается. Почини.</code></pre>
+      <p>Сильно:</p>
+      <pre><code>Commerce OS не стартует локально.
+OS: macOS 15, shell: zsh.
+Java и Node версии ниже.
+Команда запуска: docker compose up.
+Ниже — последние 40 строк лога backend.
+Код пока не меняй: сначала назови вероятную причину и команду для проверки гипотезы.</code></pre>
+      <p>Во втором варианте вы отделяете симптом от догадки и ставите границу: сначала диагноз, потом правки. Факты вместо тумана делают Claude резко полезнее — без магии.</p>
+    </section>
+
+    <section>
+      <h2>2. Воспроизводимое окружение: «тот же результат», а не «примерно»</h2>
+      <p>У воспроизводимого локального окружения простой смысл: другой человек берёт чистую копию репозитория, запускает те же команды и получает тот же результат. Не «примерно так же», не «у меня работает» и не «перезагрузи Docker, выключи VPN и открой IDE с левой ноги». Именно тот же — на той же последовательности шагов.</p>
+      <p>Для Commerce OS это особенно важно: стек у проекта не игрушечный — Java 25, Spring Boot, Next.js, Node.js, PostgreSQL, Gradle и контейнерный baseline. Опишите хотя бы один слой размыто — и получите не setup, а домашнее животное «работает только у автора».</p>
+      <table>
+        <thead><tr><th>Что должно быть определено</th><th>Пример для Commerce OS</th><th>Как понять, что всё в порядке</th></tr></thead>
+        <tbody>
+          <tr><td>Версии среды</td><td>Java 25, Node 24, Docker, Gradle wrapper</td><td>Команды версий дают ожидаемый результат</td></tr>
+          <tr><td>Состояние зависимостей</td><td>lockfile, wrapper, package manager</td><td>Нет «случайно обновлённых» зависимостей</td></tr>
+          <tr><td>Конфигурация</td><td><code>.env.example</code>, profiles, порты</td><td>Все обязательные переменные перечислены</td></tr>
+          <tr><td>Команда запуска</td><td><code>docker compose up</code> как baseline</td><td>Проект стартует одной и той же командой</td></tr>
+          <tr><td>Минимальная проверка</td><td>health endpoint, старт UI</td><td>После запуска есть smoke-сигнал «жив»</td></tr>
+        </tbody>
+      </table>
+      <p>Начинайте не с размышлений, а с короткого набора команд, который фиксирует среду на бумаге:</p>
+      <pre><code>pwd                         # /projects/commerce-os
+git status --short          # рабочее дерево чистое
+./gradlew --version         # Gradle 9.5.1, Java 25
+node -v                     # v24.x.x
+docker compose ps           # видны сервисы postgres / backend / frontend</code></pre>
+      <p>На Windows и в PowerShell конкретные команды могут отличаться, но суть та же: зафиксировать среду так, чтобы её можно было обсуждать без «ну у меня вроде всё нормально».</p>
+    </section>
+
+    <section>
+      <h2>3. Соберите evidence до запроса — коротко и по делу</h2>
+      <p>Хорошая диагностика начинается не с правок, а со сбора evidence. При этом evidence не должно быть слишком много: не нужно отправлять в Claude три тысячи строк лога в надежде, что он всё перечитает. Лучше короткий, но качественный набор сигналов.</p>
+      <table>
+        <thead><tr><th>Сигнал</th><th>Откуда взять</th><th>Зачем он нужен</th></tr></thead>
+        <tbody>
+          <tr><td>OS и shell</td><td><code>uname</code>, <code>echo $SHELL</code>, свойства системы</td><td>Некоторые проблемы завязаны на среду, а не на код</td></tr>
+          <tr><td>Git state</td><td><code>git status</code>, <code>git diff --stat</code></td><td>Не лечить проблему в уже испорченном дереве</td></tr>
+          <tr><td>Версии Java / Node / Docker</td><td><code>java -version</code>, <code>node -v</code>, <code>docker --version</code></td><td>Частый источник несовместимости</td></tr>
+          <tr><td>Команда воспроизведения</td><td>точная команда запуска</td><td>Без неё нет воспроизводимого бага</td></tr>
+          <tr><td>Фрагмент лога</td><td>последние 30–50 строк вокруг ошибки</td><td>Даёт симптом и точку входа</td></tr>
+          <tr><td>Lockfile / wrapper state</td><td><code>package-lock.json</code>, <code>pnpm-lock.yaml</code>, <code>gradle-wrapper.properties</code></td><td>Помогает увидеть drift зависимостей</td></tr>
+          <tr><td><code>.env.example</code></td><td>сам файл</td><td>Показывает, какие переменные вообще ожидаются</td></tr>
+        </tbody>
+      </table>
+      <p>На практике это выглядит примерно так:</p>
+      <pre><code>java -version
+node -v
+docker --version
+docker compose logs backend --tail=40
+grep -n "SPRING_PROFILES_ACTIVE" .env.example</code></pre>
+      <p>Большой лог без контекста — тяжёлый способ сказать «посмотри сам». Последние 40 строк вокруг падения — уже реальный диагностический артефакт.</p>
+    </section>
+
+    <section>
+      <h2>4. EVIDENCE_LOG.md — один журнал вместо хаоса</h2>
+      <p>Когда setup капризничает, evidence расползается: один лог в терминале, второй в скриншоте, третья мысль в голове, четвёртая в сообщении Claude, потерянном после <code>/clear</code>. Спасает уже знакомый <code>EVIDENCE_LOG.md</code>, который вы ведёте в курсе. Сегодня он нужен не для debugging runtime-логики, а для setup-evidence.</p>
+      <p>Не заводите новый файл с красивым названием вроде <code>SETUP_EVIDENCE.md</code> — добавьте блок в существующий журнал. Тогда сохраняется один источник правды, а свежую сессию Claude можно открыть без пересказа прошлой жизни.</p>
+      <pre><code>## Setup / доказательства воспроизводимости
+- ОС и shell: macOS 15 / zsh
+- Git state: clean working tree
+- Версии: Java 25, Node 24, Docker 28
+- Команда запуска: docker compose up
+- Наблюдаемая ошибка: backend exits with code 1
+- Фрагмент лога: Missing required property PAYMENT_PROVIDER_MODE
+- README и `.env.example` проверены: да</code></pre>
+      <p>Такой блок дисциплинирует: вы не перепрыгиваете к правкам раньше времени, а Claude получает структурированный контекст вместо потока сознания. Вернётесь завтра или передадите задачу — останется нормальный след расследования, а не «кажется, что-то было с Docker».</p>
+    </section>
+
+    <section>
+      <h2>5. Diagnostic request: сначала диагноз, потом решение</h2>
+      <p>Одна из лучших привычек в работе с AI — вслух называть текущую фазу. Нужен диагноз — просите диагноз, а не решение. Иначе Claude кинется «спасать» проект, переписывая конфиг, README и полскрипта запуска, хотя дело может быть в одной пропущенной переменной или версии Node.</p>
+      <p>Полезный шаблон запроса:</p>
+      <pre><code>Проанализируй проблему локального запуска Commerce OS.
+Код пока не меняй.
+Используй только факты из логов, README, `.env.example` и версий среды.
+Верни:
+1. вероятную первопричину;
+2. какие файлы или команды это подтверждают;
+3. минимальные команды для проверки гипотезы.</code></pre>
+      <p>Запрос оставляет решение за вами. Claude не играет в шамана, а работает как аккуратный диагност.</p>
+      <p>Сам цикл удобно держать в голове как последовательность, а не один «магический» prompt:</p>
+      <pre><code>Собрали сигналы
+  → записали setup-evidence в EVIDENCE_LOG.md
+  → попросили Claude объяснить причину
+  → проверили одну гипотезу
+  → подтвердилась? да → минимальный diff
+                  нет → вернуться к объяснению причины</code></pre>
+      <div class="callout">В этой схеме нет шага «сразу попросили Claude починить всё» — не потому, что нельзя, а потому, что это слишком дорогой путь к случайным изменениям.</div>
+    </section>
+
+    <section>
+      <h2>6. Три источника правды о запуске</h2>
+      <p>Многие setup-проблемы рождаются не в коде, а в рассинхронизации документов и конфигурации: README обещает одно, <code>package.json</code> делает другое, <code>docker-compose.yml</code> живёт своей жизнью. Вы выполняете инструкцию, получаете ошибку — и подозреваете Spring, Next.js, Gradle и ретроградный Меркурий.</p>
+      <p>Полезно смотреть на три источника как на три версии одной истины:</p>
+      <table>
+        <thead><tr><th>Источник</th><th>Что он должен сообщать</th><th>Что чаще всего врёт</th></tr></thead>
+        <tbody>
+          <tr><td><code>README.md</code></td><td>Как установить и запустить проект</td><td>Команды устарели, не описаны новые переменные</td></tr>
+          <tr><td>package scripts / Gradle tasks</td><td>Что реально запускается</td><td>Имя команды поменялось, а README остался старым</td></tr>
+          <tr><td><code>Dockerfile</code> / <code>docker-compose.yml</code></td><td>Как проект стартует в контейнерном baseline</td><td>Другой порт, другой env, другой entrypoint</td></tr>
+        </tbody>
+      </table>
+      <p>Команды продублированы ещё и в <code>CLAUDE.md</code>? Это не четвёртый источник правды, а повод проверить согласованность: <code>CLAUDE.md</code> не должен спорить с README и scripts — иначе сначала путается Claude, потом остальные.</p>
+      <p>Для такой проверки можно дать Claude конкретную задачу:</p>
+      <pre><code>Сравни README, package scripts и Docker/compose.
+Найди расхождения в командах запуска, портах, переменных окружения
+и ожидаемых версиях Java и Node.
+Верни короткую таблицу: источник | что обещано | что реально используется.</code></pre>
+      <p>Здесь Claude полезен не как «исправлятор», а как помощник по сверке: он видит несовпадения между файлами, которые легко пропустить, устав читать README так, будто там всё написано правильно.</p>
+    </section>
+
+    <section>
+      <h2>7. <code>.env.example</code> вместо секрета в чат</h2>
+      <p>Переменные окружения — классический источник setup-боли и случайных утечек, когда в порыве откровенности вы вставляете в чат половину своего <code>.env</code>. Так делать не надо. Вообще. Никогда. Даже если очень хочется «быстренько разобраться».</p>
+      <p>Правильный подход простой: Claude почти всегда достаточно имён переменных и факта их наличия или отсутствия. Значения секретов не нужны — важно, что переменная ожидается приложением, но не упомянута в <code>.env.example</code>.</p>
+      <p>Хороший безопасный пример:</p>
+      <pre><code>SPRING_PROFILES_ACTIVE=dev
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8080
+PAYMENT_PROVIDER_MODE=sandbox
+# PAYMENT_PROVIDER_API_KEY=заполняется локально, не коммитится</code></pre>
+      <p>Если лог случайно напечатал секрет, перед передачей его нужно отредактировать: оставьте структуру, замените значение на <code>***</code>. И ещё: <code>.env.example</code> — часть reproducible setup. Обязательной переменной там нет — проблема не только у вас, а у всего проекта, просто пока не все об этом знают.</p>
+    </section>
+
+    <section>
+      <h2>8. Commerce OS не поднимается локально</h2>
+      <p>Соберём всё вместе на реалистичном эпизоде. Вы клонировали Commerce OS и запускаете baseline-команду <code>docker compose up</code>. База стартует, frontend ждёт backend, а backend падает. Самое вредное сейчас — попросить Claude «починить Spring Boot». Самое полезное — собрать минимальное evidence:</p>
+      <pre><code>docker compose up
+docker compose logs backend --tail=40
+# Missing required property 'PAYMENT_PROVIDER_MODE'
+grep -n "PAYMENT_PROVIDER_MODE" README.md .env.example
+# совпадений нет
+git status --short
+# рабочее дерево чистое</code></pre>
+      <p>После этого вы фиксируете setup-evidence в <code>EVIDENCE_LOG.md</code> и отправляете Claude diagnostic request. Он увидит: проблема не в Java-коде и не в контейнере, а в config drift — приложение требует <code>PAYMENT_PROVIDER_MODE</code>, но переменная не документирована и не попадает в локальную среду.</p>
+      <p>Дальше важен следующий шаг: не бежать коммитить всё подряд, а проверить гипотезу минимальной командой. Добавьте локально безопасное dev-значение и повторите запуск:</p>
+      <pre><code>docker compose down
+echo "PAYMENT_PROVIDER_MODE=sandbox" &gt;&gt; .env
+docker compose up -d
+curl -s http://localhost:8080/actuator/health
+# {"status":"UP"}</code></pre>
+      <p>Если smoke-проверка проходит, у вас не «кажется, помогло», а цепочка доказательств. Теперь уместен минимальный diff: обновить <code>.env.example</code>, поправить <code>README.md</code>, при необходимости синхронизировать <code>CLAUDE.md</code>. Небольшим читаемым изменением, а не генеральной уборкой всего репозитория под музыку героизма.</p>
+    </section>
+
+    <section>
+      <h2>9. Признаки завершённой диагностики</h2>
+      <p>Важно уметь остановиться в правильный момент. Диагностика завершена не когда вы устали и не когда Claude написал «root cause found». Она завершена, когда вы можете назвать первопричину, показать evidence, дать команду проверки и объяснить, как другой человек воспроизведёт исправленный setup без устных заклинаний.</p>
+      <p>Хороший финал задачи выглядит так: в <code>EVIDENCE_LOG.md</code> есть блок setup-evidence, README и пример env-конфига синхронизированы, baseline-команда отрабатывает одинаково, smoke-сигнал подтверждает, что сервис жив. Тут Claude перестаёт играть в угадайку, а вы — жить в режиме «только ничего не трогайте, оно заведено».</p>
+      <div class="callout">Локальный setup перестаёт быть личным ритуалом и становится воспроизводимым контрактом, который переносится в CI job без переизобретения правил.</div>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>«Всё сломалось, помоги» — не задача: нужны наблюдаемые сигналы, узкая цель и проверяемый ответ.</li>
+        <li>В delivery-контуре действует контракт: явный вход → ограниченная работа → проверяемый результат.</li>
+        <li>Воспроизводимый setup означает «тот же результат» у другого человека на чистой копии репозитория.</li>
+        <li>Фиксируйте версии среды, состояние зависимостей, конфигурацию, команду запуска и минимальную smoke-проверку.</li>
+        <li>Для Commerce OS важны Java 25, Node 24, Docker, Gradle wrapper, lockfile, <code>docker compose up</code> и health endpoint.</li>
+        <li>Evidence собирайте до запроса и правок: короткий набор сигналов лучше тысяч строк лога.</li>
+        <li>Нужные сигналы: OS/shell, Git state, версии, команда воспроизведения, фрагмент лога, lockfile/wrapper, <code>.env.example</code>.</li>
+        <li><code>EVIDENCE_LOG.md</code> — единый журнал: добавляйте туда блок setup-evidence, а не заводите новый файл.</li>
+        <li>Просите сначала диагноз, а не решение; называйте фазу явно.</li>
+        <li>Хороший diagnostic request возвращает вероятную причину, подтверждающие файлы/команды и минимальные команды проверки гипотезы.</li>
+        <li>Цикл диагностики: сигналы → setup-evidence → объяснение причины → проверка одной гипотезы → минимальный diff.</li>
+        <li>Сверяйте три источника правды: README, package scripts / Gradle tasks, Docker/compose; <code>CLAUDE.md</code> должен с ними согласовываться.</li>
+        <li>Claude полезен для сверки расхождений между документами и конфигами, а не только для правок.</li>
+        <li>Никогда не вставляйте значения из <code>.env</code> в чат; достаточно имён переменных и факта их наличия.</li>
+        <li>В логах перед передачей маскируйте секреты: структура остаётся, значение заменяется на <code>***</code>.</li>
+        <li><code>.env.example</code> — часть воспроизводимого setup; отсутствие обязательной переменной там — проблема проекта.</li>
+        <li>В примере с Commerce OS причиной падения был config drift: <code>PAYMENT_PROVIDER_MODE</code> отсутствовала в README и <code>.env.example</code>.</li>
+        <li>После подтверждения гипотезы делайте минимальный diff: <code>.env.example</code>, README, при необходимости <code>CLAUDE.md</code>.</li>
+        <li>Диагностика завершена, когда есть первопричина, evidence, команда проверки и воспроизводимый результат.</li>
+        <li>Локальный setup становится контрактом, который можно перенести в CI без устных инструкций.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> провести диагностику учебного сбоя локального запуска по циклу «сигналы → setup-evidence → диагноз → проверка гипотезы → минимальный diff».</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте отдельную учебную папку <code>setup-diagnostics</code> с вымышленным мини-проектом: <code>README.md</code>, <code>.env.example</code>, <code>docker-compose.yml</code>-подобным описанием и <code>build.log</code>. В лог добавьте ошибку <code>Missing required property DEMO_PROVIDER_MODE</code>, а в README и <code>.env.example</code> эту переменную не упоминайте. Используйте только фейковые данные и никаких реальных секретов.</li>
+        <li>Соберите короткий набор сигналов: OS/shell, состояние Git, версии, команду запуска, последние 30–50 строк лога (или его фрагмент), lockfile/wrapper state и <code>.env.example</code>. Запишите блок <code>Setup / доказательства воспроизводимости</code> в <code>EVIDENCE_LOG.md</code>.</li>
+        <li>Сформулируйте diagnostic request к Claude: код не менять, использовать только факты из файлов и логов, вернуть вероятную причину, подтверждающие файлы/команды и минимальные команды проверки гипотезы. Если Claude CLI недоступен, выполните шаг вручную и запишите ожидаемый ответ как симуляцию.</li>
+        <li>Проверьте одну гипотезу безопасной командой или вручную: добавьте в локальный <code>.env</code> тестовое значение <code>DEMO_PROVIDER_MODE=sandbox</code>, повторите запуск/проверку smoke-сигнала. Зафиксируйте результат в журнале.</li>
+        <li>Внесите минимальный diff: обновите <code>.env.example</code> и <code>README.md</code> (при необходимости <code>CLAUDE.md</code>), затем проверьте, что инструкция запуска и smoke-проверка воспроизводимы с нуля. Не переписывайте проект целиком.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code недоступен:</strong> выполните шаги 1–5 вручную в редакторе и терминале, а диагностический запрос и ожидаемый ответ оформите как текстовую симуляцию. Критерии проверки те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>EVIDENCE_LOG.md</code> есть OS/shell, Git state, версии, команда запуска, фрагмент лога и отметка о проверке README/<code>.env.example</code>.</li>
+        <li>В evidence нет реальных секретов и полных production-логов.</li>
+        <li>Diagnostic request требует сначала диагноз и команды проверки, а не немедленную правку кода.</li>
+        <li>Названа первопричина (в учебном сценарии — отсутствующая переменная/config drift) и приведены подтверждающие факты.</li>
+        <li>Гипотеза проверена минимальной безопасной командой, а не «массовым исправлением».</li>
+        <li>Итоговый diff небольшой: <code>.env.example</code>, README при необходимости <code>CLAUDE.md</code>.</li>
+        <li>Другой человек может повторить запуск и smoke-проверку по инструкции без устных подсказок.</li>
+        <li>Если CLI недоступен, симуляция явно помечена, а план и проверка выполнены вручную.</li>
+      </ul>
+    </section>
+
+    <footer>21 уровень · лекция 2. Наблюдаемые сигналы → setup-evidence → диагноз → проверка гипотезы → минимальный diff. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level21.lecture02?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

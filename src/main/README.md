@@ -454,6 +454,9 @@ src/main/
       lecture1/
         summary.txt
         index.html
+      lecture2/
+        summary.txt
+        index.html
 ```
 
 ## Правила
@@ -523,7 +526,7 @@ HTML-аналог:
 - **Вебинар 14:** уровень 18 — лекции 1–5 (controlled implementation loop; debugging и root cause analysis; bug fixing и regression evidence; commit discipline и PR packaging; diff-based verification и L1 review: self-review, Claude-assisted, fresh-context, REVIEW_NOTES.md и human decision); отдельная практика «три diff» — принять, отклонить и повторить или остановиться; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 14](webinar14/COVERAGE.md).
 - **Вебинар 15:** уровень 19 — лекции 1–5 (test strategy и risk-based testing; TDD loop; unit/integration/API; E2E/smoke/regression; test data, edge cases и quality review); практика ShelfWise pipeline; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 15](webinar15/COVERAGE.md).
 - **Вебинар 16:** уровень 20 — лекции 1–5 (verification harness/сенсоры; behavior preservation; lightweight characterization; safe incremental loop; архитектурный refactoring и приёмка PR); практика DeliveryQuoteService; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 16](webinar16/COVERAGE.md).
-- **Вебинар 17:** уровень 21 — лекция 1 (Claude Code в non-interactive mode: три точки участия в delivery, bounded run, structured output, permissions и границы применимости); презентация ожидается.
+- **Вебинар 17:** уровень 21 — лекция 1 (Claude Code в non-interactive mode: три точки участия в delivery, bounded run, structured output, permissions и границы применимости); лекция 2 (Environment diagnostics: воспроизводимый setup, evidence, EVIDENCE_LOG.md, diagnostic request и три источника правды); презентация ожидается.
 - **Публикация:** главная страница сайта — `src/main/index.html`; сайт публикуется через GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Добавление новой лекции

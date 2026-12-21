@@ -7,9 +7,11 @@
 ### Уровень 21
 
 - [Лекция 1 — Claude Code в non-interactive mode](level21/lecture1/index.html)
+- [Лекция 2 — Environment diagnostics](level21/lecture2/index.html)
 
 ## Статус
 
 - Создан вебинар 17 и уровень 21.
 - Добавлена лекция 1 уровня 21: non-interactive mode, три точки участия в delivery, bounded run, structured output, узкие permissions и примеры `claude -p`.
+- Добавлена лекция 2 уровня 21: воспроизводимый локальный setup, сбор evidence, `EVIDENCE_LOG.md`, diagnostic request, три источника правды и безопасная работа с `.env.example`.
 - Ссылка на презентацию вебинара 17 ожидается; после её получения будут добавлены `COVERAGE.md`, практика вебинара, контрольные вопросы и синхронизация.
