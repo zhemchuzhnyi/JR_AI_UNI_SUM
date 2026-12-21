@@ -5,5 +5,6 @@
 - [Лекция 1 — Claude Code в non-interactive mode](lecture1/index.html)
 - [Лекция 2 — Environment diagnostics](lecture2/index.html)
 - [Лекция 3 — GitHub Actions: переносимая схема CI](lecture3/index.html)
+- [Лекция 4 — Build и packaging automation](lecture4/index.html)
 
 Презентация вебинара 17: ожидается.

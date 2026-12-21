@@ -9,6 +9,7 @@
 - [Лекция 1 — Claude Code в non-interactive mode](level21/lecture1/index.html)
 - [Лекция 2 — Environment diagnostics](level21/lecture2/index.html)
 - [Лекция 3 — GitHub Actions: переносимая схема CI](level21/lecture3/index.html)
+- [Лекция 4 — Build и packaging automation](level21/lecture4/index.html)
 
 ## Статус
 
@@ -16,4 +17,5 @@
 - Добавлена лекция 1 уровня 21: non-interactive mode, три точки участия в delivery, bounded run, structured output, узкие permissions и примеры `claude -p`.
 - Добавлена лекция 2 уровня 21: воспроизводимый локальный setup, сбор evidence, `EVIDENCE_LOG.md`, diagnostic request, три источника правды и безопасная работа с `.env.example`.
 - Добавлена лекция 3 уровня 21: GitHub Actions как граница проверки, workflow-файл, PR-check, bounded Claude run, permissions, artifacts и перенос паттерна на GitLab CI, Jenkins и Bitbucket Pipelines.
+- Добавлена лекция 4 уровня 21: build и packaging automation, контракт упаковки, multi-stage Dockerfile, smoke-check, README, `EVIDENCE_LOG.md` и различия локальной и runner-сборки.
 - Ссылка на презентацию вебинара 17 ожидается; после её получения будут добавлены `COVERAGE.md`, практика вебинара, контрольные вопросы и синхронизация.
