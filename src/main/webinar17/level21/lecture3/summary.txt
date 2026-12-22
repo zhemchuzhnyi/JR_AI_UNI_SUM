@@ -170,6 +170,148 @@ steps:
 
 Это и есть **durable skill**: не «я помню, как выглядел `checkout@v4`», а «я понимаю, как устроена граница CI: что запускается, с какими правами, что Claude делает внутри job, какой результат остаётся после выполнения и где человек принимает решение». С таким пониманием GitHub Actions перестаёт быть набором YAML-файлов и становится нормальным инженерным инструментом, который переносится из проекта в проект.
 
+## 7. Синхронизация с презентацией: gate и advisory
+
+В презентации вебинара 17 CI показан как две линии внутри одного pipeline:
+
+- **Deterministic lane:** checks → check status → required check policy → human merge decision. Проверки дают exit code и статус, который ruleset или branch protection может сделать обязательным.
+- **Advisory lane:** raw evidence → Claude diagnosis → human merge decision. Claude включается после failure и интерпретирует уже собранные данные; он не trigger и не gate, его вывод не меняет status.
+
+Merge блокирует не exit code сам по себе, а required check в ruleset/branch protection; фраза Claude «изменение безопасно» не считается CI signal. Схема event → job → artifact → human decision так же раскладывается в GitLab CI, Bitbucket Pipelines и Jenkins: синтаксис меняется, trust boundary остаётся.
+
+## 8. PR-код и секрет живут в разных jobs
+
+Даже во внутреннем репозитории доверенный автор не делает изменяемый PR-код безопасным для job с секретом. Граница строится архитектурой, а не обещанием prompt.
+
+| Job | Получает | Не получает |
+|---|---|---|
+| verify | checkout PR, runtime, project checks | Anthropic key, production credentials |
+| diagnose | bounded redacted artifact, Anthropic key | checkout, project config, write access, tools |
+
+AI-diagnosis доступен только для same-repo PR от человека. Verify выполняется для любого PR, просто без secrets: fork PR и Dependabot получают deterministic verification, а raw evidence сохраняется для reviewer. Привилегированный trigger для fork PR не добавляется. Read-only означает отсутствие опасных capabilities и контекста, а не фразу «ничего не меняй».
+
+## 9. Workflow проектируют до YAML
+
+YAML хорошо исполняет решения и плохо заменяет их. До синтаксиса нужны ответы на шесть вопросов: событие, runner, команды, artifacts, permissions и failure path. Карточка контракта из презентации:
+
+```text
+scope: внутренний repo; same-repo human PR
+event: pull_request; fork и Dependabot без AI diagnosis
+runner: Node из .nvmrc + npm ci
+verify: lint -> typecheck -> tests -> build -> smoke
+success: pulsedesk-reporting.tgz + checksum
+failure: bounded redacted verify.log + metadata
+AI: без checkout и tools; untrusted diagnosis.json
+decision: developer или reviewer
+```
+
+Для небольшого репозитория начинайте с deterministic verify. AI diagnosis добавляйте, когда разбор красных runs действительно забирает время команды.
+
+### Красный verify не запускает diagnose сам
+
+После failed step обычные шаги пропускаются, а downstream job зависит от результата предыдущего job. Failure path нужно записать явно:
+
+```yaml
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify and keep status
+        shell: bash
+        run: |
+          mkdir -p artifacts
+          ./scripts/ci/verify.sh 2>&1 | tee artifacts/verify.log
+      - name: Upload failure input
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@... # pinned SHA
+        with:
+          name: verify-failure
+          path: artifacts/verify.log
+          if-no-files-found: error
+          retention-days: 7
+  diagnose:
+    needs: verify
+    if: >-
+      ${{ always() && needs.verify.result == 'failure' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download failure input
+        uses: actions/download-artifact@... # pinned SHA
+        with:
+          name: verify-failure
+          path: artifacts
+```
+
+`always()` разрешает оценить failed dependency. Условие допускает diagnosis только для same-repo PR и исключает Dependabot, которому secrets всё равно недоступны. Может упасть и сам diagnose — сеть, лимиты API; merge это не блокирует, потому что job не required, а raw evidence уже сохранён. Явный `shell: bash` запускает внешний step с pipefail, чтобы failure в `verify.sh | tee` не терялся; внутри `verify.sh` всё ещё нужен `set -euo pipefail`.
+
+## 10. Secret-bearing job работает без checkout
+
+`diagnose` не скачивает репозиторий: job получает только bounded log, pinned toolchain и secret на одном execution step.
+
+```yaml
+permissions: {}
+steps:
+  - uses: actions/download-artifact@... # pinned SHA
+    with:
+      name: verify-failure
+      path: artifacts
+  - uses: actions/setup-node@... # pinned SHA
+    with:
+      node-version: "22"
+      package-manager-cache: false
+  - name: Install pinned Claude CLI
+    run: npm install -g @anthropic-ai/claude-code@2.1.220
+  - name: Diagnose without checkout
+    shell: bash
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      DIAGNOSIS_SCHEMA: ${{ vars.DIAGNOSIS_SCHEMA }}
+    run: |
+      test -s artifacts/verify.log
+      test "$(wc -c < artifacts/verify.log)" -le 200000
+      claude --bare -p "Классифицируй CI failure." --tools "" \
+        --max-turns 3 --no-session-persistence \
+        --output-format json --json-schema "$DIAGNOSIS_SCHEMA" \
+        < artifacts/verify.log \
+        | jq -e '.structured_output' > artifacts/diagnosis.json
+```
+
+`--bare` не запускает hooks, skills, plugins, MCP и `CLAUDE.md` проекта или `~/.claude` (permission rules из settings при этом читаются) и не использует OAuth-логин: ключ берётся из `ANTHROPIC_API_KEY`. `--tools ""` отключает встроенные tools; для ещё более закрытого запуска есть `--restricted` — без исполнения кода и чтения user/project settings. Pinned версию CLI обновляйте осознанно: фиксы и флаги `-p` меняются часто, проверяйте `claude --help`.
+
+### Два способа позвать Claude в CI
+
+| Способ | Когда | Цена |
+|---|---|---|
+| GitHub Action `anthropics/claude-code-action@v1` (ставится через `/install-github-app`) | `@claude` в PR и issue, automation по `prompt:`, параметры через `claude_args` | обычно работает рядом с checkout PR-кода и секретом |
+| `claude --bare -p` в своём job | разбор artifact без checkout, строгий JSON на выходе | установку, версию и flags держите сами |
+
+Здесь выбран второй, потому что `diagnose` видит секрет и не должен видеть PR-код. Для review PR или задачи через `@claude` берите action. `/install-github-app` работает только с репозиториями на github.com и требует admin-доступа.
+
+## 11. Deterministic job остаётся скучным
+
+Хороший `verify` job почти не содержит логики: он задаёт границы исполнения и вызывает один project-owned script.
+
+- `permissions: contents: read` — минимальные привилегии;
+- `concurrency` отменяет устаревшую проверку того же PR;
+- `timeout-minutes: 15` ограничивает зависший run;
+- полные action SHA уменьшают риск неожиданного изменения dependency;
+- `ubuntu-latest` остаётся moving base: закреплены управляемые inputs проекта, но это не bit-for-bit образ машины;
+- `verify.sh` содержит `set -euo pipefail`, запускает дешёвые проверки раньше дорогих, собирает artifact один раз и проверяет его до upload.
+
+## 12. Что переживает runner: artifacts, redaction, provenance
+
+Runner исчезнет после job, поэтому workflow заранее решает, что сохранить для успеха и для failure.
+
+| Сценарий | Сохраняем | Зачем |
+|---|---|---|
+| success | artifact, checksum, manifest | review того же build result |
+| failure | redacted bounded log, metadata | диагностика без workspace |
+| AI result | `diagnosis.json` + provenance | совет рядом с raw evidence |
+
+Правило успеха: **build один раз**. Smoke запускает именно тот архив, что уйдёт на review, а checksum связывает файл с commit; rebuild между smoke и upload создаёт другой artifact, и зелёный smoke о нём уже ничего не доказывает. Redaction живёт внутри `verify.sh`: лог пишется уже через фильтр, и в upload, и к Claude уходит очищенная версия. `if-no-files-found: error` ловит сломанный failure path. Provenance: commit SHA + input digest + model/CLI version. Не сохраняем workspace, `.env`, credentials, бесконечный debug-log или transcript вместо исходного failure. Лучший diagnostic artifact не самый большой, а минимально достаточный для следующего решения.
+
 ## Что запомнить
 
 - CI — это граница проверки, а не бренд GitHub Actions: событие → job → limited credentials → bounded Claude run → logs/artifacts → human review.
@@ -194,6 +336,22 @@ steps:
 - Начинайте с artifact, а не с автоматических комментариев в PR.
 - Схема CI переносится на GitLab CI, Jenkins и Bitbucket Pipelines; меняется только диалект терминов.
 - Durable skill — умение перевести вопросы о trigger, permissions, artifacts и human review на любой CI-провайдер.
+- В pipeline две линии: deterministic gate (exit code, required check) и advisory AI-diagnosis; Claude не trigger и не gate.
+- Merge блокирует required check в ruleset/branch protection, а не exit code сам по себе и не фраза Claude.
+- verify: checkout PR + project checks без secrets; diagnose: bounded redacted artifact + Anthropic key без checkout, tools и write access.
+- AI-diagnosis только для same-repo PR от человека; fork и Dependabot получают deterministic verification без diagnosis.
+- Read-only — это отсутствие опасных capabilities и контекста, а не обещание в prompt.
+- Workflow проектируют до YAML: event, runner, команды, artifacts, permissions, failure path, decision.
+- Failure path явный: `if: failure()` для upload, `always() && needs.verify.result == 'failure'` для diagnose; `shell: bash` + `set -euo pipefail`.
+- Clean runner: `.nvmrc`/lockfile/`npm ci`, project scripts, `verify.sh`, build once, smoke того же artifact.
+- Deterministic job скучный: `contents: read`, concurrency, timeout, SHA-pinned actions, project-owned script.
+- Secret-bearing diagnose работает без checkout: `permissions: {}`, pinned CLI, `--bare`, `--tools ""`, `--no-session-persistence`, `--json-schema`, `jq -e`.
+- `--bare` не грузит hooks/skills/plugins/MCP/CLAUDE.md и OAuth-логин; ключ из `ANTHROPIC_API_KEY`; `--restricted` — ещё строже.
+- Два способа: Action `anthropics/claude-code-action@v1` для `@claude`/PR review рядом с checkout и secrets; pinned CLI в своём job для разбора artifact без checkout.
+- Runner исчезает: сохраняем success artifact+checksum+manifest, failure redacted bounded log+metadata, AI diagnosis+provenance.
+- Build один раз; smoke и upload относятся к одному artifact; checksum связывает его с commit.
+- Redaction — внутри `verify.sh`; не сохраняем workspace, `.env`, credentials, debug-log или transcript.
+- Provenance = commit SHA + input digest + model/CLI version; диагностический artifact — минимально достаточный.
 
 ## Практика (15–25 минут)
 

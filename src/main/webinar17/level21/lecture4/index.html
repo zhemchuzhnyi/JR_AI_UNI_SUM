@@ -213,6 +213,21 @@ node_modules
     </section>
 
     <section>
+      <h2>7. Синхронизация с презентацией: artifact identity, proposal vs evidence и граница release</h2>
+      <p>Презентация вебинара 17 добавляет к packaging-контракту несколько точных правил.</p>
+      <p><strong>Build один раз.</strong> Runner исчезнет после job, поэтому workflow заранее решает, что сохранить. Для успеха правило одно: build выполняется один раз; smoke запускает именно тот artifact, который уйдёт на review/upload; checksum связывает файл с commit. Rebuild между smoke и upload создаёт другой artifact, и зелёный smoke о нём уже ничего не доказывает.</p>
+      <p><strong>Proposal — не evidence.</strong> Когда build contract ещё не записан, Claude полезен до YAML: он читает факты репозитория (<code>.nvmrc</code>, <code>package-lock.json</code>, <code>package.json</code>, config schema) и возвращает draft:</p>
+      <pre><code>runtime: Node 22 из .nvmrc
+install: npm ci по package-lock.json
+verify: npm run verify из package.json
+artifact: dist/pulsedesk-reporting.tgz из build script
+smoke: npm run smoke -- dist/pulsedesk-reporting.tgz
+unknown: REPORT_TIMEZONE нет в .env.example</code></pre>
+      <p>Промпт требует не менять файлы и при отсутствии данных писать <code>unknown</code>. Человек сравнивает draft с репозиторием и кодирует подтверждённое в project scripts; runner выполняет эти scripts на clean install. Verdict даёт только реальный run с exit code, log и artifact identity.</p>
+      <p><strong>Граница release.</strong> Release support здесь ограничен draft release notes из принятого manifest; version bump, publish и deploy остаются отдельными операциями с отдельными правами. Зрелый pipeline не просит AI управлять delivery: он строит проверяемый evidence, а AI помогает человеку быстрее его прочитать.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Build-артефакт — не документ, а доказательство: Dockerfile без успешной сборки и запуска — только предположение.</li>
@@ -235,6 +250,11 @@ node_modules
         <li>В GitHub Actions храните секреты в Secrets, ограничивайте permissions, держите <code>CLAUDE.md</code> коротким, ставьте таймауты и <code>--max-turns</code>.</li>
         <li>Build automation должна быть bounded, иначе неудачная итерация превращается в дорогой сериал.</li>
         <li>Принятый packaging-артефакт — тот, который воспроизводимо собирается, запускается, проходит smoke и описан в README.</li>
+        <li>Build выполняется один раз; smoke и upload относятся к одному artifact, checksum связывает artifact с commit.</li>
+        <li>Rebuild между smoke и upload делает зелёный smoke недоказательным.</li>
+        <li>Claude может предложить build contract по фактам репозитория (runtime, install, verify, artifact, smoke, unknowns), но proposal не evidence.</li>
+        <li>Подтверждённые команды кодируются в project scripts; verdict даёт только реальный run с exit code, log и artifact identity.</li>
+        <li>Release support ограничен draft release notes из принятого manifest; version bump, publish, deploy — отдельные операции с отдельными правами.</li>
       </ul>
     </section>
 

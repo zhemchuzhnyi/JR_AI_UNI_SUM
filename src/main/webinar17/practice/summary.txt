@@ -1,0 +1,209 @@
+# Практика вебинара 17 — PulseDesk: delivery contract, CI gate и AI-diagnosis без checkout
+
+Это отдельное capstone-задание вебинара 17, а не замена практикам в конце лекций. Вы собираете delivery-контур для вымышленного сервиса **PulseDesk**: чините контракт конфигурации, проектируете CI contract до YAML, разделяете deterministic gate и advisory AI-diagnosis, изолируете PR-код от секретов, сохраняете artifact identity и проходите путь от красного job до доказательного rerun.
+
+Учебный проект — вымышленный SLA-отчёт PulseDesk. Реальные репозитории, production-данные, ключи и секреты не нужны.
+
+## Что получится
+
+- `CONFIG_AUDIT.md` — какие inputs обязательны, где объявлены, чего не хватает в репозиторном контракте и какие unknowns остались;
+- `CI_CONTRACT.md` — контракт CI до YAML: event, runner, команды, artifacts, permissions, failure path и human decision;
+- `.github/workflows/pr-check.yml` — два job: `verify` без секретов и `diagnose` без checkout;
+- `scripts/ci/verify.sh` — project-owned verify: `set -euo pipefail`, дешёвые проверки раньше дорогих, build один раз, smoke того же artifact, checksum/manifest и redaction;
+- `DIAGNOSIS_SCHEMA.json` — JSON schema для `diagnose`: `failure_type`, `evidence`, `next_check`;
+- `diagnosis.json` — валидный ответ diagnose (реальный запуск или явно помеченная симуляция);
+- `EVIDENCE_LOG.md` — baseline, config audit, red failure, diagnosis и rerun;
+- `RERUN_EVIDENCE.md` — что изменилось в контракте, какой job перезапущен, какой artifact и checksum получены.
+
+## Безопасность и рамки
+
+- Работайте в отдельном учебном репозитории с вымышленными именами, переменными и билдами. Не используйте рабочий проект.
+- Никаких реальных токенов, production-логов, `.env` с настоящими значениями и персональных данных. Для учебного `.env` подходят значения вроде `DATABASE_URL=postgres://demo:demo@localhost:5432/pulsedesk` и `REPORT_TIMEZONE=UTC`.
+- Локальный `.env` не коммитим; в репозитории живёт только безопасный `.env.example`.
+- Если нет GitHub Actions, Claude CLI, Node или Docker — симулируйте шаг вручную и явно помечайте симуляцию. Не выдавайте симуляцию за реальный запуск.
+- AI-diagnosis — advisory-слой: он не является trigger, gate или разрешением на merge.
+
+## Исходная ситуация
+
+На машине разработчика локальный harness зелёный:
+
+```text
+LOCAL
+$ npm run verify
+lint PASS | typecheck PASS | tests PASS | build PASS
+```
+
+На чистом CI runner приложение падает до smoke-check:
+
+```text
+CI RUNNER
+$ npm run smoke
+ConfigError: REPORT_TIMEZONE is required
+```
+
+Локальный `.env` содержит `REPORT_TIMEZONE=UTC`, а `.env.example` и workflow этого не обещают. Код одинаковый, входы окружения разные. Запрос «Claude, почини pipeline» здесь слишком широк: сначала нужно доказать, какой input различается и где должен жить его контракт.
+
+## Шаг 1. Воспроизвести сбой в чистом окружении
+
+1. Создайте учебный репозиторий `pulsedesk-ci-practice`: `package.json` со скриптами `verify`, `build`, `smoke`, `config:check`; `.nvmrc`; `config/schema` или простой `scripts/config.js`, который читает `DATABASE_URL` и `REPORT_TIMEZONE`; `.env.example` с `DATABASE_URL`, но без `REPORT_TIMEZONE`; локальный `.env` с `REPORT_TIMEZONE=UTC` (не коммитить); `artifacts/` в `.gitignore`.
+2. Сделайте baseline-коммит. Запустите `npm run verify` с локальным `.env` — он должен быть зелёным. Затем воспроизведите clean runner: запустите smoke без `.env` (например, в новом worktree `claude -w smoke-check` или временно переименовав `.env`). Файлы из `.gitignore` не копируются в worktree, пока вы не перечислите их в `.worktreeinclude`.
+3. Сохраните реальный вывод сбоя в `artifacts/smoke.log`. Зафиксируйте в `EVIDENCE_LOG.md` baseline: локальный verify, clean smoke, разницу окружений. Не используйте реальные секреты.
+4. Зафиксируйте вывод: чистый runner проверяет полноту репозиторного контракта, а не ноутбук. Если обязательный input есть только в личном `.env`, delivery не воспроизводим.
+
+## Шаг 2. Сначала разбор локально: config contract
+
+1. Отдайте Claude реальный вывод `smoke.log` и запрос только на анализ, без правок:
+
+```text
+Вот вывод npm run smoke из чистого окружения: @artifacts/smoke.log
+Сравни переменные, которые читает config, с .env.example и workflow.
+Файлы не меняй. Верни: какие inputs обязательны, где каждый объявлен,
+чего не хватает в репозиторном контракте, и unknowns.
+```
+
+2. Заполните `CONFIG_AUDIT.md`: таблица «input → обязателен? → `.env.example` → workflow → `.env` локально → статус». Ожидаемый результат: `DATABASE_URL` объявлен везде, `REPORT_TIMEZONE` отсутствует в `.env.example` и workflow; default timezone — продуктовое решение, а не код-фикс. Если Claude CLI недоступен, выполните сравнение вручную с той же таблицей.
+3. Примите решение как человек: например, `REPORT_TIMEZONE` обязательна и должна иметь безопасный пример `UTC` в `.env.example`, либо у неё есть продуктовый default. Зафиксируйте решение в `CONFIG_AUDIT.md`.
+4. Внесите системный fix, а не маскировку симптома:
+   - добавьте startup validation обязательных inputs;
+   - добавьте безопасный пример в `.env.example`;
+   - передайте значение в CI env (только несекретное!);
+   - добавьте deterministic config check полноты контракта (`npm run config:check`), который сравнивает schema, `.env.example` и обязательные переменные.
+5. Повторите clean smoke без локального `.env`: он должен пройти или явно указать, какого контракта ещё не хватает. Запишите результат в `EVIDENCE_LOG.md`. Помните: если clean install и cached install дают разные verdict, cache стал скрытым input.
+
+## Шаг 3. Workflow проектируют до YAML
+
+До синтаксиса заполните `CI_CONTRACT.md` по карточке из презентации:
+
+| Вопрос | Ваш ответ для PulseDesk |
+|---|---|
+| scope / event | внутренний repo; `pull_request`; fork и Dependabot без AI diagnosis |
+| runner | Node из `.nvmrc` + `npm ci` |
+| verify | `lint -> typecheck -> tests -> build -> smoke` |
+| success | artifact `pulsedesk-reporting.tgz` + checksum + manifest |
+| failure | bounded redacted `verify.log` + metadata |
+| AI | без checkout и tools; `diagnosis.json` — untrusted data |
+| decision | developer или reviewer; merge по required check |
+
+Отдельно опишите две линии:
+
+- **deterministic lane:** checks → check status → required check policy → human merge decision;
+- **advisory lane:** raw evidence → Claude diagnosis → human merge decision.
+
+Claude не trigger и не gate: merge блокирует required check в ruleset/branch protection, а не фраза «изменение безопасно». AI-diagnosis доступен только для same-repo PR от человека; fork PR и Dependabot получают deterministic verification без секретов и diagnosis.
+
+Заполните таблицу trust boundary:
+
+| Job | Получает | Не получает |
+|---|---|---|
+| verify | checkout PR, runtime, project checks | Anthropic key, production credentials |
+| diagnose | bounded redacted artifact, Anthropic key | checkout, project config, write access, tools |
+
+Начинайте с deterministic verify. AI-diagnosis добавляйте только после того, как базовый gate работает.
+
+## Шаг 4. Собрать verify job и failure path
+
+1. Создайте `scripts/ci/verify.sh` с `set -euo pipefail`: дешёвые проверки раньше дорогих; build выполняется один раз; smoke запускает именно тот artifact, который уйдёт на review/upload; checksum и manifest связывают artifact с commit; redaction лога выполняется внутри скрипта до upload и до передачи Claude. Не сохраняйте workspace, `.env`, credentials, бесконечный debug-log или transcript.
+2. В `.github/workflows/pr-check.yml` задайте `on: pull_request`, минимальные `permissions: contents: read`, `concurrency` с отменой устаревшего run, `timeout-minutes: 15`, checkout и setup-node из `.nvmrc` с `npm ci`. Версии actions закрепите полными SHA (в учебном примере можно оставить комментарий, что SHA нужно подставить).
+3. `verify` job вызывает один project-owned script и сохраняет статус:
+
+```yaml
+- name: Verify and keep status
+  shell: bash
+  run: |
+    mkdir -p artifacts
+    ./scripts/ci/verify.sh 2>&1 | tee artifacts/verify.log
+```
+
+4. Сохраните успешный artifact (`if: success()` или отдельный шаг после verify) и failure-вход для диагностики. После failed step обычные шаги пропускаются, поэтому failure path пишется явно:
+
+```yaml
+- name: Upload failure input
+  if: ${{ failure() }}
+  uses: actions/upload-artifact@... # pinned SHA
+  with:
+    name: verify-failure
+    path: artifacts/verify.log
+    if-no-files-found: error
+    retention-days: 7
+```
+
+5. Объясните в `CI_CONTRACT.md`, почему `if-no-files-found: error` важен и почему `shell: bash` + `set -euo pipefail` не дают потерять failure в `verify.sh | tee`.
+
+## Шаг 5. Diagnose без checkout и untrusted diagnosis
+
+1. Добавьте job `diagnose` с `needs: verify` и явным условием: `always() && needs.verify.result == 'failure' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'`. Для него задайте `permissions: {}`.
+2. `diagnose` не делает checkout. Он скачивает named artifact `verify-failure`, ставит pinned toolchain и pinned Claude CLI, проверяет, что лог не пуст и не превышает разумный лимит (например, 200000 байт), и запускает bounded run на одном execution step:
+
+```yaml
+- name: Diagnose without checkout
+  shell: bash
+  env:
+    ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+    DIAGNOSIS_SCHEMA: ${{ vars.DIAGNOSIS_SCHEMA }}
+  run: |
+    test -s artifacts/verify.log
+    test "$(wc -c < artifacts/verify.log)" -le 200000
+    claude --bare -p "Классифицируй CI failure." --tools "" \
+      --max-turns 3 --no-session-persistence \
+      --output-format json --json-schema "$DIAGNOSIS_SCHEMA" \
+      < artifacts/verify.log \
+      | jq -e '.structured_output' > artifacts/diagnosis.json
+```
+
+3. Создайте `DIAGNOSIS_SCHEMA.json`:
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "failure_type": {"enum": ["code", "dependency", "environment", "flaky", "infrastructure", "unknown"]},
+    "evidence": {"type": "string"},
+    "next_check": {"type": "string"}
+  },
+  "required": ["failure_type", "evidence", "next_check"],
+  "additionalProperties": false
+}
+```
+
+4. Помните: `--bare` не запускает hooks, skills, plugins, MCP и `CLAUDE.md` проекта/пользователя и не читает OAuth-логин — ключ берётся из `ANTHROPIC_API_KEY`; `--tools ""` отключает встроенные tools; для ещё более строгого режима есть `--restricted`. Флаги и версия CLI могут меняться — сверяйтесь с `claude --help`. `--max-turns` ограничивает длину run, но не стоимость; `--max-budget-usd` (например, `0.50`) — предохранитель, оставляющий запас.
+5. Запустите сценарий с намеренно сломанным контрактом (как в исходной ситуации) или используйте подготовленный red log. Если Claude CLI/сеть недоступны, вручную составьте `diagnosis.json` с явной пометкой симуляции. Проверьте его через `jq -e` и валидатор JSON schema. Зафиксируйте: schema проверяет форму ответа, но не истинность смысла; evidence сверяет reviewer с raw log.
+6. Запишите в `EVIDENCE_LOG.md`: `diagnosis.json` — untrusted data; его поля не попадают в shell, permissions, workflow expressions и автоматические действия; `next_check` можно обсудить, но нельзя подставлять в `run`, `eval` или автоматический rerun. Падение самого `diagnose` (сеть, лимиты API) не блокирует merge: job не required, а raw evidence уже сохранён.
+
+## Шаг 6. Проверенный fix и targeted rerun
+
+1. Developer сверяет `diagnosis.json` с raw log и `.env.example`, подтверждает причину `environment` и выполняет fix контракта: startup validation, безопасный пример, CI env, deterministic config check.
+2. Перезапустите только affected job (`verify`). Убедитесь, что smoke запускает тот же artifact, что уходит в review, а checksum/manifest привязаны к commit. Повтор без нового evidence ничего не диагностирует; один зелёный rerun без изменения контракта не считается доказательством.
+3. Заполните `RERUN_EVIDENCE.md`: исходный failure, `failure_type` и `evidence`, принятый `next_check`, что изменено в контракте, какой job перезапущен, artifact/checksum/manifest, кто проверил и какое решение принял.
+4. Опишите в `EVIDENCE_LOG.md` финальную схему: PR-код → verify без secrets → artifact и raw evidence → diagnose без checkout (Anthropic secret) → human decision. AI помогает быстрее прочитать evidence, но не управляет delivery.
+
+## Шаг 7. Claude предлагает build contract — runner доказывает
+
+1. Пока build contract не записан, дайте Claude прочитать факты репозитория: `.nvmrc`, lockfile, `package.json`, config schema. Промпт: «Файлы не меняй. Верни runtime, clean install command, project-native verify command, artifact path, smoke command и unknowns. Если данных нет — пиши unknown».
+2. Сравните draft с репозиторием. Подтверждённые команды закодируйте в project scripts; неизвестные не выдумывайте, а фиксируйте как `unknown`. Запустите verify на clean install. Помните: proposal не evidence; verdict даёт только реальный run с exit code, log и artifact identity.
+3. В `RERUN_EVIDENCE.md` отметьте границу release: release support ограничен draft release notes из принятого manifest; version bump, publish и deploy — отдельные операции с отдельными правами.
+
+## Проверка
+
+- [ ] `CONFIG_AUDIT.md` содержит обязательные inputs, их объявление в `.env.example`/workflow, unknowns и продуктовое решение.
+- [ ] Clean smoke воспроизведён без `.env`; после fix контракта проходит.
+- [ ] Fix системный: startup validation, безопасный `.env.example`, CI env, deterministic config check; симптом не замаскирован одной строкой в YAML.
+- [ ] `CI_CONTRACT.md` отвечает на вопросы event/runner/commands/artifacts/permissions/failure path/decision и различает deterministic lane и advisory lane.
+- [ ] `verify` не получает секретов; `diagnose` не получает checkout, project config, write access и tools; diagnosis только для same-repo PR от человека.
+- [ ] `pr-check.yml` содержит явный failure path (`if: failure()`, `needs`, `always()`, `needs.verify.result == 'failure'`, same-repo/Dependabot guard).
+- [ ] `verify` job минимальный: `contents: read`, concurrency, timeout, pinned actions/SHA, project-owned script; build один раз, smoke того же artifact, checksum/manifest.
+- [ ] `verify.sh` содержит `set -euo pipefail`, redaction до upload/передачи Claude и не сохраняет лишние файлы/секреты.
+- [ ] `diagnose` имеет `permissions: {}`, не делает checkout, проверяет размер лога, использует pinned CLI, `--bare`, `--tools ""`, `--no-session-persistence`, `--json-schema`, `jq -e`.
+- [ ] `DIAGNOSIS_SCHEMA.json` содержит enum `failure_type`, `evidence`, `next_check`, `additionalProperties: false`.
+- [ ] `diagnosis.json` валиден; помечено, что это untrusted data, а `next_check` не исполняется автоматически.
+- [ ] `RERUN_EVIDENCE.md` содержит причину, изменение контракта, targeted rerun, artifact/checksum/manifest и human decision.
+- [ ] Build contract: proposal Claude сверен с фактами, подтверждённые команды закодированы в scripts, verdict получен реальным run или явно помеченной симуляцией.
+- [ ] В репозитории нет реальных секретов, production-логов и `.env`.
+
+## Если инструменты недоступны
+
+- Нет Claude CLI — выполните config audit, диагностику и build-proposal вручную; оформите `diagnosis.json` как симуляцию с явной пометкой и проверьте его по schema.
+- Нет GitHub Actions — сохраните `pr-check.yml` и проверьте его статически; опишите ожидаемые job/artifacts/условия в `CI_CONTRACT.md`.
+- Нет Node/npm — используйте минимальный учебный аналог скриптов или опишите ожидаемые команды и выводы как симуляцию, явно помечая это.
+- Нет git — фиксируйте baseline и изменения в `EVIDENCE_LOG.md` вручную; не выдавайте ручную заметку за коммит.
+
+Практика успешна, если по артефактам видно: verify и diagnose разделены trust boundary, секрет не встречается с PR-кодом, решение принимает человек, а всё остальное подтверждено воспроизводимым evidence.

@@ -229,6 +229,32 @@ curl -s http://localhost:8080/actuator/health
     </section>
 
     <section>
+      <h2>10. Синхронизация с презентацией: config contract и clean runner</h2>
+      <p>В презентации вебинара 17 тот же класс проблем показан на PulseDesk. Локально <code>npm run verify</code> зелёный: <code>lint PASS | typecheck PASS | tests PASS | build PASS</code>. На чистом CI runner <code>npm run smoke</code> падает до старта приложения:</p>
+      <pre><code>ConfigError: REPORT_TIMEZONE is required</code></pre>
+      <p>Причина не в коде: локальный <code>.env</code> содержит <code>REPORT_TIMEZONE=UTC</code>, а <code>.env.example</code> и workflow этого не обещают. Код одинаковый, входы окружения разные. <strong>Чистый runner проверяет не ноутбук, а полноту репозиторного контракта.</strong> Если обязательный input существует только в личном окружении, delivery пока не воспроизводим.</p>
+      <h3>Сначала разбор локально, а не правка YAML</h3>
+      <p>Красный CI — не повод сразу лезть в YAML. Воспроизведите сбой на ноутбуке в окружении без <code>.env</code> (например, через отдельный worktree: <code>claude -w smoke-check</code>; файлы из <code>.gitignore</code> не копируются, пока вы не перечислите их в <code>.worktreeinclude</code>) и отдайте Claude реальный вывод, а не пересказ:</p>
+      <pre><code>Вот вывод npm run smoke из чистого окружения: @smoke.log
+Сравни переменные, которые читает config, с .env.example и workflow.
+Файлы не меняй. Верни: какие inputs обязательны, где каждый объявлен,
+чего не хватает в репозиторном контракте, и unknowns.</code></pre>
+      <p>Ожидаемый результат сравнения: <code>DATABASE_URL</code> объявлен и в <code>.env.example</code>, и в workflow, а <code>REPORT_TIMEZONE</code> отсутствует в обоих; неизвестное значение по умолчанию — продуктовое решение, а не код-фикс. Решение «default UTC или обязательная переменная» принимает человек, после чего оно уходит в <code>.env.example</code>, config и workflow.</p>
+      <h3>Источники правды и drift на clean runner</h3>
+      <table>
+        <thead><tr><th>Input</th><th>Источник правды</th><th>Как ловим drift</th></tr></thead>
+        <tbody>
+          <tr><td>runtime</td><td><code>.nvmrc</code> или tool manifest</td><td>setup читает тот же version file</td></tr>
+          <tr><td>dependencies</td><td>lockfile</td><td><code>npm ci</code>, без обновления lock</td></tr>
+          <tr><td>config</td><td>schema + <code>.env.example</code></td><td>startup validation и config check</td></tr>
+          <tr><td>commands</td><td><code>package.json</code>, <code>scripts/ci</code></td><td>CI вызывает project scripts</td></tr>
+          <tr><td>runtime behavior</td><td>собранный artifact</td><td>startup + smoke того же файла</td></tr>
+        </tbody>
+      </table>
+      <p>Соблазн — просто дописать <code>REPORT_TIMEZONE: UTC</code> в workflow и закрыть тикет. Это маскирует симптом. Системный фикс включает startup validation, безопасный пример значения в <code>.env.example</code>, CI env и детерминированный config check полноты контракта. Cache разрешено потерять без изменения результата: если clean install и cached install дают разные verdict, cache стал скрытым input.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>«Всё сломалось, помоги» — не задача: нужны наблюдаемые сигналы, узкая цель и проверяемый ответ.</li>
@@ -251,6 +277,14 @@ curl -s http://localhost:8080/actuator/health
         <li>После подтверждения гипотезы делайте минимальный diff: <code>.env.example</code>, README, при необходимости <code>CLAUDE.md</code>.</li>
         <li>Диагностика завершена, когда есть первопричина, evidence, команда проверки и воспроизводимый результат.</li>
         <li>Локальный setup становится контрактом, который можно перенести в CI без устных инструкций.</li>
+        <li>Clean runner проверяет полноту репозиторного контракта, а не вашу локальную машину.</li>
+        <li><code>REPORT_TIMEZONE</code> из личного <code>.env</code> — пример скрытого input: код одинаковый, входы окружения разные.</li>
+        <li>Сначала воспроизведите сбой без <code>.env</code> и отдайте Claude реальный вывод с запросом «файлы не меняй».</li>
+        <li>Решение о default/required для config input — продуктовое; фиксируйте его в <code>.env.example</code>, config и workflow.</li>
+        <li>Системный fix: startup validation, безопасный пример, CI env и deterministic config check; не маскируйте симптом одной строкой в YAML.</li>
+        <li>Новый worktree (<code>claude -w</code>) даёт чистое окружение; <code>.gitignore</code>-файлы не копируются без <code>.worktreeinclude</code>.</li>
+        <li>Источники правды: runtime — version file, dependencies — lockfile, config — schema/.env.example, commands — project scripts, behavior — artifact.</li>
+        <li>Если cached и clean install дают разный verdict, cache стал скрытым input.</li>
       </ul>
     </section>
 

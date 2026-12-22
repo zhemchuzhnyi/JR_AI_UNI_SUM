@@ -209,6 +209,41 @@ curl -s http://localhost:8080/actuator/health
 
 Это уже хорошая база для любой дальнейшей инженерной работы: локальный setup перестаёт быть личным ритуалом и становится воспроизводимым контрактом, который переносится в CI job без переизобретения правил.
 
+## 10. Синхронизация с презентацией: config contract и clean runner
+
+В презентации вебинара 17 тот же класс проблем показан на PulseDesk. Локально `npm run verify` зелёный: `lint PASS | typecheck PASS | tests PASS | build PASS`. На чистом CI runner `npm run smoke` падает до старта приложения:
+
+```text
+ConfigError: REPORT_TIMEZONE is required
+```
+
+Причина не в коде: локальный `.env` содержит `REPORT_TIMEZONE=UTC`, а `.env.example` и workflow этого не обещают. Код одинаковый, входы окружения разные. **Чистый runner проверяет не ноутбук, а полноту репозиторного контракта.** Если обязательный input существует только в личном окружении, delivery пока не воспроизводим.
+
+### Сначала разбор локально, а не правка YAML
+
+Красный CI — не повод сразу лезть в YAML. Воспроизведите сбой на ноутбуке в окружении без `.env` (например, через отдельный worktree: `claude -w smoke-check`; файлы из `.gitignore` не копируются, пока вы не перечислите их в `.worktreeinclude`) и отдайте Claude реальный вывод, а не пересказ:
+
+```text
+Вот вывод npm run smoke из чистого окружения: @smoke.log
+Сравни переменные, которые читает config, с .env.example и workflow.
+Файлы не меняй. Верни: какие inputs обязательны, где каждый объявлен,
+чего не хватает в репозиторном контракте, и unknowns.
+```
+
+Ожидаемый результат сравнения: `DATABASE_URL` объявлен и в `.env.example`, и в workflow, а `REPORT_TIMEZONE` отсутствует в обоих; неизвестное значение по умолчанию — продуктовое решение, а не код-фикс. Решение «default UTC или обязательная переменная» принимает человек, после чего оно уходит в `.env.example`, config и workflow.
+
+### Источники правды и drift на clean runner
+
+| Input | Источник правды | Как ловим drift |
+|---|---|---|
+| runtime | `.nvmrc` или tool manifest | setup читает тот же version file |
+| dependencies | lockfile | `npm ci`, без обновления lock |
+| config | schema + `.env.example` | startup validation и config check |
+| commands | `package.json`, `scripts/ci` | CI вызывает project scripts |
+| runtime behavior | собранный artifact | startup + smoke того же файла |
+
+Соблазн — просто дописать `REPORT_TIMEZONE: UTC` в workflow и закрыть тикет. Это маскирует симптом. Системный фикс включает startup validation, безопасный пример значения в `.env.example`, CI env и детерминированный config check полноты контракта. Cache разрешено потерять без изменения результата: если clean install и cached install дают разные verdict, cache стал скрытым input.
+
 ## Что запомнить
 
 - «Всё сломалось, помоги» — не задача: нужны наблюдаемые сигналы, узкая цель и проверяемый ответ.
@@ -231,6 +266,14 @@ curl -s http://localhost:8080/actuator/health
 - После подтверждения гипотезы делайте минимальный diff: `.env.example`, README, при необходимости `CLAUDE.md`.
 - Диагностика завершена, когда есть первопричина, evidence, команда проверки и воспроизводимый результат.
 - Локальный setup становится контрактом, который можно перенести в CI без устных инструкций.
+- Clean runner проверяет полноту репозиторного контракта, а не вашу локальную машину.
+- `REPORT_TIMEZONE` из личного `.env` — пример скрытого input: код одинаковый, входы окружения разные.
+- Сначала воспроизведите сбой без `.env` и отдайте Claude реальный вывод с запросом «файлы не меняй».
+- Решение о default/required для config input — продуктовое; фиксируйте его в `.env.example`, config и workflow.
+- Системный fix: startup validation, безопасный пример, CI env и deterministic config check; не маскируйте симптом одной строкой в YAML.
+- Новый worktree (`claude -w`) даёт чистое окружение; `.gitignore`-файлы не копируются без `.worktreeinclude`.
+- Источники правды: runtime — version file, dependencies — lockfile, config — schema/.env.example, commands — project scripts, behavior — artifact.
+- Если cached и clean install дают разный verdict, cache стал скрытым input.
 
 ## Практика (15–25 минут)
 

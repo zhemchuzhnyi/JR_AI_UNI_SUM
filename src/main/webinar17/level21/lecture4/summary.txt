@@ -195,6 +195,27 @@ node_modules
 
 Когда build проходит локально, работа ещё не закончена. Вы проверяете, насколько артефакт независим от вашей машины. Если команды действительно воспроизводимы, smoke действительно минимален, а README синхронизирован, runner обычно соглашается с вашей версией реальности. И вот в этот момент Dockerfile перестаёт быть красивой гипотезой и становится принятым packaging-артефактом, который можно показывать в review без неловкого «ну у меня же запускалось».
 
+## 7. Синхронизация с презентацией: artifact identity, proposal vs evidence и граница release
+
+Презентация вебинара 17 добавляет к packaging-контракту несколько точных правил.
+
+**Build один раз.** Runner исчезнет после job, поэтому workflow заранее решает, что сохранить. Для успеха правило одно: build выполняется один раз; smoke запускает именно тот artifact, который уйдёт на review/upload; checksum связывает файл с commit. Rebuild между smoke и upload создаёт другой artifact, и зелёный smoke о нём уже ничего не доказывает.
+
+**Proposal — не evidence.** Когда build contract ещё не записан, Claude полезен до YAML: он читает факты репозитория (`.nvmrc`, `package-lock.json`, `package.json`, config schema) и возвращает draft:
+
+```text
+runtime: Node 22 из .nvmrc
+install: npm ci по package-lock.json
+verify: npm run verify из package.json
+artifact: dist/pulsedesk-reporting.tgz из build script
+smoke: npm run smoke -- dist/pulsedesk-reporting.tgz
+unknown: REPORT_TIMEZONE нет в .env.example
+```
+
+Промпт требует не менять файлы и при отсутствии данных писать `unknown`. Человек сравнивает draft с репозиторием и кодирует подтверждённое в project scripts; runner выполняет эти scripts на clean install. Verdict даёт только реальный run с exit code, log и artifact identity.
+
+**Граница release.** Release support здесь ограничен draft release notes из принятого manifest; version bump, publish и deploy остаются отдельными операциями с отдельными правами. Зрелый pipeline не просит AI управлять delivery: он строит проверяемый evidence, а AI помогает человеку быстрее его прочитать.
+
 ## Что запомнить
 
 - Build-артефакт — не документ, а доказательство: Dockerfile без успешной сборки и запуска — только предположение.
@@ -217,6 +238,11 @@ node_modules
 - В GitHub Actions храните секреты в Secrets, ограничивайте permissions, держите `CLAUDE.md` коротким, ставьте таймауты и `--max-turns`.
 - Build automation должна быть bounded, иначе неудачная итерация превращается в дорогой сериал.
 - Принятый packaging-артефакт — тот, который воспроизводимо собирается, запускается, проходит smoke и описан в README.
+- Build выполняется один раз; smoke и upload относятся к одному artifact, checksum связывает artifact с commit.
+- Rebuild между smoke и upload делает зелёный smoke недоказательным.
+- Claude может предложить build contract по фактам репозитория (runtime, install, verify, artifact, smoke, unknowns), но proposal не evidence.
+- Подтверждённые команды кодируются в project scripts; verdict даёт только реальный run с exit code, log и artifact identity.
+- Release support ограничен draft release notes из принятого manifest; version bump, publish, deploy — отдельные операции с отдельными правами.
 
 ## Практика (15–25 минут)
 

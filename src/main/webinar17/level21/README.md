@@ -8,8 +8,10 @@
 - [Лекция 4 — Build и packaging automation](lecture4/index.html)
 - [Лекция 5 — Тесты в CI и разбор падений](lecture5/index.html)
 
-## Контрольные вопросы
+## Дополнительно
 
-- [30 контрольных вопросов уровня 21](CONTROL_QUESTIONS.html)
+- [Практика вебинара — PulseDesk: delivery contract, CI gate и AI-diagnosis](../practice/index.html)
+- [Контрольные вопросы уровня 21](CONTROL_QUESTIONS.html)
+- [Аудит покрытия презентации](../COVERAGE.md)
 
-Презентация вебинара 17: ожидается.
+Презентация вебинара 17: https://ru-claude-code-17-c3a8.javarush-university.workers.dev/

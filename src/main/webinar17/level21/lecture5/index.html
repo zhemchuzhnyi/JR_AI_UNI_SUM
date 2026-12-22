@@ -245,6 +245,28 @@ return refunds.stream()
     </section>
 
     <section>
+      <h2>7. Синхронизация с презентацией: diagnosis.json как untrusted data и PulseDesk flow</h2>
+      <p>В презентации вебинара 17 разбор красного job формализован ещё точнее: <code>diagnose</code> получает один проверенный log, отключает tools и требует JSON по schema.</p>
+      <pre><code>{
+  "failure_type": "environment",
+  "evidence": "REPORT_TIMEZONE is required during smoke",
+  "next_check": "compare config schema and .env.example"
+}</code></pre>
+      <p>Schema с полями <code>failure_type</code> (enum: <code>code</code>, <code>dependency</code>, <code>environment</code>, <code>flaky</code>, <code>infrastructure</code>, <code>unknown</code>), <code>evidence</code>, <code>next_check</code> проверяет форму ответа, но не истинность смысла. Reviewer сверяет evidence с raw log и решает, выполнять ли предложенную проверку. <code>--max-turns</code> ограничивает длину run, но не стоимость; второй предохранитель — <code>--max-budget-usd</code> (клиентская оценка расходов может расходиться со счётом, оставляйте запас; траты subagents учитываются).</p>
+      <p><code>diagnosis.json</code> остаётся untrusted data: его поля не попадают в shell, permissions, workflow expressions или автоматические действия. <code>next_check</code> можно обсудить, но нельзя подставлять в <code>run</code>, <code>eval</code> или автоматический rerun. Job <code>diagnose</code> может упасть сам (сеть, лимиты API) — merge это не блокирует, потому что job не required, а raw evidence уже сохранён.</p>
+      <h3>PulseDesk: от красного job к принятому artifact</h3>
+      <ol>
+        <li>PR verification падает на smoke: <code>REPORT_TIMEZONE</code> отсутствует в repo contract.</li>
+        <li>Verify сохраняет bounded failure artifact <code>verify-failure</code>.</li>
+        <li>Diagnose скачивает artifact, не делая checkout, и возвращает <code>environment</code> + <code>next_check</code>.</li>
+        <li>Developer сверяет schema и <code>.env.example</code>, добавляет startup validation, безопасный пример значения, CI env и deterministic config check.</li>
+        <li>Targeted rerun проверяет изменённый config contract; verify возвращает artifact, checksum и manifest.</li>
+        <li>Reviewer подтверждает diagnosis по raw log и фиксирует evidence rerun.</li>
+      </ol>
+      <p>Jobs не делят workspace: их связывает named artifact. Проверенная diagnosis меняет контракт, а не маскирует симптом. Повтор без нового evidence ничего не диагностирует. Финальная схема: PR-код → verify без secrets → artifact и raw evidence → diagnose без checkout (Anthropic secret) → human decision. Зрелый pipeline строит проверяемый evidence, а AI помогает человеку быстрее его прочитать.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>«У меня работает» — не доказательство для команды; CI даёт воспроизводимую проверку в стандартной среде.</li>
@@ -268,6 +290,14 @@ return refunds.stream()
         <li>В сценарии Commerce OS падение <code>RefundInboxApiTest</code> было code failure в сортировке <code>RefundInboxService</code>.</li>
         <li>Controlled fix — один симптом, одна проверяемая причина, один понятный diff без попутного рефакторинга.</li>
         <li>После адресного rerun <code>verify-backend</code> получаем удалённо воспроизводимое доказательство, а не локальное «вроде починил».</li>
+        <li><code>diagnosis.json</code> — untrusted data: поля не попадают в shell, permissions, workflow expressions и автоматические действия.</li>
+        <li>Schema проверяет форму ответа, но не истинность смысла; evidence сверяет reviewer с raw log.</li>
+        <li><code>next_check</code> — предложение для человека, а не команда для <code>run</code>, <code>eval</code> или автоматического rerun.</li>
+        <li><code>--max-turns</code> ограничивает длину run, но не стоимость; <code>--max-budget-usd</code> — предохранитель с запасом.</li>
+        <li>Падение <code>diagnose</code> не блокирует merge: job не required, raw evidence уже сохранён.</li>
+        <li>PulseDesk flow: красный verify → bounded failure artifact → diagnose без checkout → проверка человеком → fix config contract → targeted rerun → artifact checksum/manifest.</li>
+        <li>Проверенная diagnosis меняет контракт, а не маскирует симптом; rerun без нового evidence ничего не диагностирует.</li>
+        <li>Финальная граница: PR-код без secrets, secret-bearing diagnosis без checkout, human decision.</li>
       </ul>
     </section>
 
