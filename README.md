@@ -25,7 +25,7 @@
 - **Вебинар 15** — уровень 19, лекции 1–5: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review; практика ShelfWise pipeline, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 15](src/main/webinar15/COVERAGE.md).
 - **Вебинар 16** — уровень 20, лекции 1–5: verification harness, behavior preservation, characterization, safe incremental loop и архитектурный refactoring/приёмка PR; практика DeliveryQuoteService, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 16](src/main/webinar16/COVERAGE.md).
 - **Вебинар 17** — уровень 21, лекции 1–5: Claude Code в non-interactive mode, Environment diagnostics, GitHub Actions как переносимая схема CI, Build/packaging automation и Тесты в CI с разбором падений; практика PulseDesk (delivery contract, CI gate и AI-diagnosis без checkout), 30 контрольных вопросов; [презентация вебинара 17](https://ru-claude-code-17-c3a8.javarush-university.workers.dev/) синхронизирована, аудит покрытия: [вебинар 17](src/main/webinar17/COVERAGE.md).
-- **Вебинар 18** — уровень 22, лекции 1–3: Quality gate как граница решения, Документация как docs-as-code артефакт и Release automation (артефакт vs действие, semver/changelog/tag, rollback note); презентация ожидается.
+- **Вебинар 18** — уровень 22, лекции 1–4: Quality gate как граница решения, Документация как docs-as-code артефакт, Release automation и выбор инструмента (скрипт, skill, MCP или plugin); презентация ожидается.
 
 ## Навигация
 
