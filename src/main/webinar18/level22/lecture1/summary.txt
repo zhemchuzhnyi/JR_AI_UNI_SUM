@@ -1,0 +1,251 @@
+# Саммари лекции 1
+
+## Quality gate как граница решения — Claude Code, 22 уровень
+
+Quality gate — это не «CI, который гоняет тесты и линтер», а граница решения: набор явных правил, через которые изменение либо проходит дальше, либо останавливается. Harness даёт обратную связь во время работы, а gate решает, можно ли двигать change в PR, merge, release или demo.
+
+## 1. Quality gate — не просто список команд
+
+Когда разработчик впервые слышит про quality gate, возникает житейская мысль: «Quality gate — это же CI, который гоняет тесты и линтер». Мысль понятная, но неточная. **Harness — набор инструментов обратной связи. Gate — граница решения**, через которую изменение либо проходит, либо нет.
+
+Если упростить: harness — домашний ящик с инструментами (отвёртка, мультиметр, фонарик, запасной предохранитель), который помогает понять, что происходит. Quality gate — турникет на входе в стадион: он отвечает не «что у меня под рукой», а «пускаем дальше или нет». Отвёртка полезная, но турникет из неё так себе.
+
+| Вопрос | Verification harness | Quality gate |
+|---|---|---|
+| Главный смысл | Дать обратную связь во время работы | Принять решение, можно ли двигать change дальше |
+| Когда используется | Локально, по ходу разработки | На границе PR, merge, release, demo |
+| Что включает | Любые полезные сенсоры: tests, lint, type-check, build, static analysis | Только те проверки и условия, которые реально влияют на проход |
+| Последствие падения | Разработчик видит проблему и чинит | Изменение останавливается на gate |
+| Тон разговора | «Вот что мы заметили» | «Пока это не пройдёт, дальше нельзя» |
+
+Для Commerce OS различие видно на PR, который меняет сортировку refund-запросов в support inbox. Локально вы прогоняете unit-тесты, integration-тест, линтер, compile и быстрый smoke-check интерфейса — всё это harness. Gate отвечает на другой вопрос: достаточно ли пройденного, чтобы PR имел право идти в `main`.
+
+Не всё локальное обязано блокировать; и наоборот — часть правил gate про коллективное доверие к change.
+
+## 2. Место quality gate в модели review и verification
+
+Чаще всего путаются не потому, что идея сложная, а потому что рядом живут две разные шкалы: **review-границы** (кто смотрит change и решает, идёт ли он дальше) и **verification** (какие сенсоры дают evidence и где запускаются). Совпадение номера ничего не значит: `Layer 2 review` и `L2 verification` — разные вещи.
+
+Quality gate относится к **Layer 2 review** — слою, где CI и другие gate-механизмы решают, может ли change пройти. Это не `L2 verification` (выбор типов тестов) и не `L4 verification` (когда локальные сенсоры автоматизированы в CI).
+
+| Обозначение | Шкала | Что это значит | Пример |
+|---|---|---|---|
+| Layer 1 review | review | Локальный PR review | Вы читаете diff, запускаете reviewer-agent, смотрите тесты |
+| Layer 2 review | review | CI / gate review | Quality gate решает, можно ли двигать PR дальше |
+| Layer 3 review | review | Team approval gate | Команда отдельно одобряет чувствительные изменения |
+| L2 verification | verification | Дизайн тестов | Решаем, нужны unit, integration, API или regression tests |
+| L4 verification | verification | CI-интеграция сенсоров | Те же tests/lint/build уже гоняются автоматически |
+
+Схема простая: `Layer 1 review → Layer 2 review (quality gate) → Layer 3 review`, а `Verification evidence (tests, lint, build, scans)` питает Layer 2 review.
+
+Ключевая мысль: **gate — решение поверх evidence, а не сами тесты и линтеры**. Поэтому «у нас есть CI, значит, есть quality gate» — не аргумент. Бывает CI на десять задач, а какие из них блокируют merge, а какие просто моргают в стороне, ответить некому. Это не gate, а витрина электроники.
+
+## 3. Первый слой: deterministic checks
+
+Прежде чем добавлять умные semantic reviews, агента-рецензента и всё красивое, gate должен стоять на твёрдом полу — на **deterministic checks**: проверках с воспроизводимым бинарным результатом, зелёный или красный. Без них остальное — интеллектуальный туман с ароматом «мне кажется».
+
+Для Commerce OS типичный первый слой выглядит приземлённо: build, compile или type-check, тесты, lint, базовые security/secret scans. Иногда туда же dependency audit — зависит от того, обязана ли проверка блокировать.
+
+| Проверка | Зачем она в gate | Типичный статус |
+|---|---|---|
+| build / compile / type-check | Показывает, что проект вообще собирается | must-pass |
+| Unit / integration tests | Подтверждают ключевое поведение и отсутствие регрессии | must-pass |
+| Lint / formatting | Убирают базовый шум и несогласованность | обычно must-pass |
+| Secret scan | Ловит опасные утечки до merge | must-pass |
+| Coverage delta | Полезный сигнал, но не всегда повод блокировать | informational |
+| Тяжёлый smoke / exploratory check | Может быть дорогим и редким | чаще informational или manual |
+
+Важный нюанс: **не тащите в gate всё, что умеет harness**. Медленный smoke-тест хорош для предрелизной уверенности, но если каждый PR будет ждать его вечность, команда возненавидит и тест, и идею качества. Gate строгий, но не истеричный.
+
+Фрагмент для `QUALITY_GATES.md`:
+
+```markdown
+## Must-pass (детерминированные)
+- backend build: green
+- unit + integration tests: 100% pass
+- frontend lint: no violations
+- frontend type-check: clean
+- secret scan: no findings
+```
+
+Скучно? Да. Но production-инциденты тоже часто скучные. Deterministic-слой идёт первым: он не пытается быть умным, он пытается быть надёжным.
+
+## 4. Второй слой: AI-assisted semantic review
+
+После deterministic-слоя можно поднимать второй этаж — **AI-assisted semantic review**. Проверяют не «собирается ли проект», а смысловые риски: scope creep, пропущенные edge cases, подозрительные изменения в API, слишком широкий diff, слабую regression-защиту, странные правки в критичном коде. Это зона, где линтер бессилен, а reviewer-agent замечает проблему.
+
+Если reviewer-agent уже живёт в локальном review, логика та же — просто теперь поднимается на gate-уровень. На чувствительном diff параллельно запускают security reviewer, performance reviewer, reviewer по тестам и reviewer по архитектуре — **parallel multi-agent review** на уровне gate.
+
+Пример консолидированного отчёта:
+
+```text
+### Summary AI-ревью
+- security reviewer: критичных находок нет
+- test reviewer: нет regression test для пустой refund-очереди
+- performance reviewer: изменение запроса выглядит безопасно
+- architecture reviewer: diff не выходит за согласованный scope
+```
+
+Принцип, который нельзя размывать: **AI-assisted review остаётся advisory**, даже когда reviewer’ов несколько и они работают параллельно. Консолидированный отчёт — материал для решения, не само решение.
+
+Почему? Semantic review по природе не детерминирован: один reviewer-agent даст ложноположительное замечание, другой переоценит риск. Сделайте его must-pass — pipeline станет красным по причинам уровня «агенту не понравилось имя функции». Это уже не quality gate, а литературный кружок с блокировкой merge.
+
+Запускать такой review можно по-разному. Первый путь — локальная команда reviewer-агентов, собранная раньше в курсе. Второй — облачное ревью: команда reviewer’ов в управляемой среде (условно `/ultrareview` или аналогичная команда; точное имя и доступность меняются от версии к версии), которая гоняет многоагентный анализ и возвращает аннотированный diff.
+
+На уровне второго слоя ценность облачного ревью — в расширенном контексте: локальный reviewer-subagent видит только diff и связанные файлы, а агент с большим контекстом замечает проблемы между модулями — например, что новый endpoint в `orders` нарушает контракт, описанный в другом месте кодовой базы. Доступы и местонахождение данных для чувствительных PR разбираются в следующих уровнях курса.
+
+## 5. Must-pass и informational по делу
+
+Одна из самых вредных вещей для quality gate — свалить блокирующие и неблокирующие сигналы в одну кучу. Дальше — корпоративная комедия: в CI всё красное, половину никто не читает, вторую «временно игнорируют», а потом не помнят, какой красный был настоящим. Если система всё время кричит, ей перестают верить.
+
+Поэтому у каждого check должен быть явный статус — **must-pass** или **informational**, не в голове тимлида, а прямо в артефакте.
+
+| Check | Статус | Почему |
+|---|---|---|
+| Build / compile / type-check | must-pass | Без этого change технически нестабилен |
+| Unit / integration tests | must-pass | Базовое доказательство корректности |
+| Secret scan | must-pass | Утечки нельзя пускать «ну потом поправим» |
+| Reviewer approval | must-pass | Gate не должен жить без человека |
+| Coverage delta | informational | Полезный сигнал, но не каждый спад критичен |
+| Reviewer-agent findings | informational | Semantic guidance, а не автоматическое вето |
+| Parallel multi-agent review | informational | Расширяет обзор, но не блокирует само по себе |
+
+Правило: **must-pass — то, без чего change не идёт дальше в принципе**. Informational обязано быть прочитано и понято, но не блокирует merge. Иногда informational finding приводит к ручному стопу — но это решение человека, а не наказание от AI-проверки.
+
+Команда взрослеет, когда проверки размечены: пока этого нет, кажется, что «чем больше красного, тем больше качества», а на деле качество растёт, когда красный редкий и значит «стой, здесь проблема».
+
+## 6. Explainable gate: проверка объясняет падение
+
+Есть болезненный анти-паттерн: pipeline падает, разработчик видит только `job failed` — и всё. Непонятно, какая проверка упала, где лог и есть ли смысл в rerun. Такой gate похож на коллегу, который подбегает, кричит «всё сломано!» и убегает пить кофе.
+
+Хороший gate должен быть **объяснимым**. Если check падает, из сообщения понятно как минимум четыре вещи:
+
+1. что именно упало;
+2. где evidence;
+3. в чём вероятная причина;
+4. когда rerun имеет смысл.
+
+Мини-шаблон для `QUALITY_GATES.md`:
+
+```text
+## Контракт сообщения об ошибке
+- check: <name>
+- status: failed
+- evidence: <log path / report / artifact>
+- likely cause: <short explanation>
+- rerun condition: <when rerun makes sense>
+```
+
+Применённый вариант:
+
+```text
+- check: integration-tests
+- status: failed
+- evidence: build/reports/tests/integration/index.html
+- likely cause: refund sorting changed null-handling in inbox query
+- rerun condition: only after code or fixture fix
+```
+
+Gate — не только stop-сигнал, но и часть рабочего цикла. Понимаете, где ошибка, — быстро чините change и двигаетесь дальше. Не понимаете — начинается серия магических повторных запусков: люди надеются, что красный сам станет зелёным. Обычно красный выносливее.
+
+## 7. Собираем QUALITY_GATES.md для Commerce OS
+
+Заземлим всё в базовую версию. Команда Commerce OS чинит порядок refund-запросов в support inbox: изменение небольшое, но чувствительное — затронуты backend-логика, тесты и UI-фильтрация. Нужен gate, который не изображает строгого охранника, а формулирует правила прохода.
+
+```markdown
+# QUALITY_GATES.md
+
+## PR -> main
+
+### Must-pass (детерминированные)
+- backend build: green
+- unit + integration tests: 100% pass
+- frontend lint: no violations
+- frontend type-check: clean
+- secret scan: no findings
+
+### Must-pass (человек)
+- 1 reviewer approval after diff review
+
+### Информационные
+- coverage delta: warn if drops > 2%
+- reviewer-agent semantic review
+- parallel multi-agent review:
+  - security reviewer
+  - performance reviewer
+  - test reviewer
+  - architecture reviewer
+
+### Контракт сообщения об ошибке
+- check name must be explicit
+- each failed check must link to evidence
+- rerun allowed only if condition is stated
+```
+
+Две важные детали: AI-слой здесь явно отделён от must-pass, а reviewer approval стоит в gate отдельно от deterministic-блока. Человек не заменяет тесты, тесты не заменяют человека.
+
+Если gate подключён к CI, это может выглядеть так:
+
+```yaml
+jobs:
+  deterministic:
+    steps:
+      - run: ./gradlew check
+      - run: npm run lint && npm run typecheck
+  ai_review:
+    continue-on-error: true
+    steps:
+      - run: claude -p "Проверь текущий diff и верни semantic findings"
+```
+
+Точные флаги non-interactive режима и интеграция с Claude Code меняются от версии к окружению. Важна не магическая строка, а архитектура: **blocking deterministic job отдельно, advisory AI-review отдельно**.
+
+Вернёмся к PR про refund inbox. Пока build и tests не зелёные, турникет закрыт. Reviewer-agent нашёл риск, test reviewer подсветил отсутствие regression test — это не «автоматический запрет», а повод человеку сказать: «Стоп, сначала добавьте проверку». А когда deterministic-слой зелёный, human review есть, AI findings поняты, change проходит не потому, что «вроде нормально», а потому, что gate формально и объяснимо это подтвердил.
+
+В этот момент delivery mechanics превращается в **delivery reliability**, а `QUALITY_GATES.md` из красивого документа становится рабочим правилом команды.
+
+## Что запомнить
+
+- Harness — инструменты обратной связи во время работы; quality gate — граница решения на PR/merge/release/demo.
+- Падение harness разработчик чинит локально; падение gate останавливает изменение.
+- Quality gate — это Layer 2 review, а не L2 verification (дизайн тестов) и не L4 verification (CI-интеграция сенсоров).
+- Gate — решение поверх evidence, а не сами тесты и линтеры.
+- CI без явных правил прохода — витрина задач, а не quality gate.
+- Deterministic checks идут первыми: воспроизводимый бинарный результат green/red.
+- Типичный must-pass: build/type-check, unit/integration tests, lint, secret scan.
+- Coverage delta и тяжёлый smoke чаще informational/manual, а не must-pass.
+- Не тащите в gate все инструменты harness: он должен быть строгим, но не истеричным.
+- AI-assisted semantic review проверяет scope creep, edge cases, API-риски, широкий diff и слабую regression-защиту.
+- Parallel multi-agent review может включать security, performance, test и architecture reviewers.
+- AI-assisted review всегда advisory/informational: semantic review не детерминирован и не должен блокировать merge.
+- У каждого check должен быть явный статус must-pass или informational прямо в артефакте.
+- Must-pass — без чего change не идёт дальше; informational нужно прочитать, но оно не блокирует автоматически.
+- Ручной стоп по informational finding — решение человека, а не наказание от AI-проверки.
+- Хороший gate объясняет падение: check, evidence, вероятная причина, условие для rerun.
+- `QUALITY_GATES.md` фиксирует правила PR -> main: deterministic must-pass, human approval, AI informational, контракт сообщения об ошибке.
+- В CI blocking deterministic job и advisory AI-review должны быть раздельными; `continue-on-error` для AI-слоя.
+- Человек не заменяет тесты, а тесты не заменяют человека.
+- Итоговая надёжность delivery — когда gate формально и объяснимо подтверждает, что change прошёл проверки.
+
+## Практика (15–25 минут)
+
+**Цель:** собрать рабочий `QUALITY_GATES.md` для вымышленного PR в Commerce OS и пройти решение gate по шагам: deterministic checks → AI findings → human decision.
+
+**Что сделать:**
+1. Создайте отдельную учебную папку `quality-gate-practice` с файлами `QUALITY_GATES.md`, `CHANGE.md` и `GATE_DECISION.md`. В `CHANGE.md` опишите вымышленный небольшой PR: исправление сортировки refund-запросов в support inbox (backend-логика, тесты, UI-фильтр). Используйте только фейковые данные.
+2. В `QUALITY_GATES.md` разметьте проверки явными статусами: deterministic must-pass (build/type-check, unit/integration tests, lint, secret scan), human must-pass (reviewer approval) и informational (coverage delta, reviewer-agent findings, parallel multi-agent review). Добавьте короткое обоснование для каждого статуса.
+3. Опишите AI-assisted semantic review как advisory: четыре роли reviewer’ов (security, performance, test, architecture), шаблон консолидированного отчёта и пример findings (например, «нет regression test для пустой refund-очереди»). Добавьте фрагмент CI-конфигурации с отдельными `deterministic` и `ai_review` jobs; для AI-слоя укажите `continue-on-error: true`.
+4. Внесите в `QUALITY_GATES.md` контракт сообщения об ошибке: `check`, `status`, `evidence`, `likely cause`, `rerun condition`. Придумайте пример падения `integration-tests` из-за изменения сортировки null-handling и заполните сообщение по шаблону.
+5. Пройдите сценарий в `GATE_DECISION.md`: сначала deterministic job красный — фиксируем stop; затем deterministic зелёный, human approval есть, но AI test reviewer нашёл отсутствие regression test — описывайте ручное решение человека; затем добавьте regression test и пройдите gate. Если Claude или CI недоступны, оформите AI-отчёт и результаты проверок как явно помеченную симуляцию.
+
+**Если Claude Code или CI недоступны:** выполните шаги 1–5 вручную в редакторе, заполнив `QUALITY_GATES.md`, пример сообщения об ошибке и `GATE_DECISION.md` как симуляцию с явной пометкой. Критерии проверки те же.
+
+**Проверка:**
+- `QUALITY_GATES.md` содержит must-pass deterministic checks, human approval и отдельный informational AI-слой.
+- У каждого check есть явный статус и обоснование.
+- AI-assisted review описан как advisory; в CI он не блокирует merge автоматически.
+- Есть контракт сообщения об ошибке с check, evidence, likely cause и rerun condition.
+- Пример падения `integration-tests` содержит конкретное evidence и причину.
+- В `GATE_DECISION.md` показано, что красный deterministic job останавливает change, а informational finding обсуждается человеком.
+- Человек и тесты не подменяют друг друга: reviewer approval не заменяет checks.
+- Если реальный Claude/CI недоступен, симуляция явно помечена.

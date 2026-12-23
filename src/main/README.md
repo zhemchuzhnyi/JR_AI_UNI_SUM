@@ -472,6 +472,13 @@ src/main/
     practice/
       summary.txt
       index.html
+  webinar18/
+    README.md
+    level22/
+      README.md
+      lecture1/
+        summary.txt
+        index.html
 ```
 
 ## Правила
@@ -542,6 +549,7 @@ HTML-аналог:
 - **Вебинар 15:** уровень 19 — лекции 1–5 (test strategy и risk-based testing; TDD loop; unit/integration/API; E2E/smoke/regression; test data, edge cases и quality review); практика ShelfWise pipeline; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 15](webinar15/COVERAGE.md).
 - **Вебинар 16:** уровень 20 — лекции 1–5 (verification harness/сенсоры; behavior preservation; lightweight characterization; safe incremental loop; архитектурный refactoring и приёмка PR); практика DeliveryQuoteService; 30 контрольных вопросов (25 базовых и 5 прикладных); презентация синхронизирована, аудит покрытия: [вебинар 16](webinar16/COVERAGE.md).
 - **Вебинар 17:** уровень 21 — лекция 1 (Claude Code в non-interactive mode: три точки участия в delivery, bounded run, structured output, permissions, границы применимости и advisory-роль AI-diagnosis); лекция 2 (Environment diagnostics: воспроизводимый setup, evidence, EVIDENCE_LOG.md, diagnostic request, три источника правды и config contract clean runner); лекция 3 (GitHub Actions: переносимая схема CI, workflow, PR-check, gate и advisory, trust boundary verify/diagnose, failure path, bounded Claude run без checkout, artifacts/redaction/provenance); лекция 4 (Build и packaging automation: контракт упаковки, multi-stage Dockerfile, smoke-check, README, EVIDENCE_LOG.md, artifact identity, proposal vs evidence и граница release); лекция 5 (Тесты в CI и разбор падений: CI verification, классификация, diagnostic request, targeted rerun, controlled fix, diagnosis schema и untrusted data); практика PulseDesk (delivery contract, CI gate и AI-diagnosis без checkout); 30 контрольных вопросов (25 базовых и 5 прикладных); [презентация вебинара 17](https://ru-claude-code-17-c3a8.javarush-university.workers.dev/) синхронизирована, аудит покрытия: [вебинар 17](webinar17/COVERAGE.md).
+- **Вебинар 18:** уровень 22 — лекция 1 (Quality gate как граница решения: harness vs gate, Layer 2 review, deterministic checks, advisory AI-assisted review, must-pass/informational, explainable gate, `QUALITY_GATES.md`); презентация ожидается.
 - **Публикация:** главная страница сайта — `src/main/index.html`; сайт публикуется через GitHub Pages (`.github/workflows/pages.yml`).
 
 ## Добавление новой лекции
