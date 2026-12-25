@@ -198,6 +198,115 @@ Rollback note — идеальный пример релизного артеф�
 
 Пока ответить быстро и спокойно нельзя — релиз ещё не собран, даже если CI давно зелёный. Когда в `QUALITY_GATES.md` есть раздел про release candidate, а рядом живут честный changelog, аккуратный tag и короткий rollback note, релиз перестаёт быть лотереей. Он становится ещё одной управляемой инженерной границей — почти без магии, зато с меньшим количеством внезапных приключений.
 
+## 8. Release skill и граница tag
+
+Release — зона высокого риска: tag запускает publish, а опубликованную версию в registry не перепишешь. Поэтому процедура живёт в skill с `disable-model-invocation: true`: Claude не запустит его сам, даже если решит, что код выглядит готовым. Это skill из правой колонки — его запускаете только вы.
+
+```markdown
+---
+name: release
+description: Готовит release proposal TeamOrbit — version, changelog, notes. Останавливается до tag.
+disable-model-invocation: true
+---
+1. Запусти `node scripts/release-audit.mjs --json`. Если audit красный —
+   остановись и покажи вывод. Сам ничего не чини.
+2. Собери changes/*.md после последнего tag. Читай текст fragment,
+   а не только тип в имени файла.
+3. Предложи version по SemVer с основанием. Смена поведения по умолчанию —
+   кандидат в major, даже если fragment помечен added.
+4. Перенеси fragments в CHANGELOG.md: строка на fragment, только то,
+   что заметит пользователь.
+5. Напиши release-notes/v<version>.md и обнови version в package.json.
+6. Создай ветку release/v<version>, commit и PR через gh.
+7. Tag не создавай и не пушь. Закончи сводкой: version и основание,
+   что проверить человеку, команды для tag после merge.
+```
+
+Детерминированная часть — чистое дерево, зелёный CI на `main`, наличие fragments — живёт в `scripts/release-audit.mjs`. Skill его вызывает, а сам отвечает за то, где нужно суждение: version и текст changelog.
+
+В примере release skill из документации Claude Code последний шаг сам ставит tag и пушит его. Здесь этот шаг убран сознательно: tag запускает publish, а publish необратим. Tag ставит человек после review proposal.
+
+Пример `/release`:
+
+```text
+> /release
+Claude: Bash node scripts/release-audit.mjs --json
+{"branch":"main","clean":true,"ci":"success","fragments":2}
+Claude: Read changes/1842.added.md, changes/1851.fixed.md
+Claude: Edit CHANGELOG.md, package.json; Write release-notes/v3.0.0.md
+Claude: Bash gh pr create --title "release: v3.0.0"
+
+Release proposal: v3.0.0 (major), PR #1860
+basis: 1842 changes the default export zone from local to UTC;
+the fragment is typed "added", the text describes a breaking change
+if the team treats it as minor: v2.8.0
+check: migration line in release notes, runbook link
+Tag not created. After merge and green CI on the merge commit:
+git tag v3.0.0 <merge-sha>
+git push origin v3.0.0
+```
+
+Самое ценное в выводе — не version, а строка `basis`. Тип fragment говорил minor, текст описывает breaking change. Claude заметил расхождение, потому что skill велел читать текст, а не имена файлов. Но выбирает команда. Дальше только человек: review PR, merge, зелёный CI на merge commit и tag. Push tag запускает publish. Approval здесь выражен действием, а не кнопкой в чате.
+
+## 9. Продвижение artifact и идемпотентный publish
+
+Build once: smoke и review видят тот же архив, а checksum связывает его с commit. Release добавляет ещё одно звено: publish job не собирает пакет заново, а берёт artifact, который CI собрал и проверил на commit под tag.
+
+```text
+Tag v3.0.0
+  → tag on manifest commit? нет → Stop
+  → да → download artifact of 8f31c2a
+  → integrity matches manifest? нет → Stop
+  → да → npm publish same tgz
+```
+
+Manifest пишет CI при сборке merge commit: commit `8f31c2a`, файл `teamorbit-cli-3.0.0.tgz` и его integrity. До merge release PR integrity ещё неизвестна — поэтому manifest не часть proposal. Tag, поставленный не на тот commit, остановит job до publish. Version без commit и integrity не отвечает на вопрос, что именно прошло проверки. Потерялся artifact — собирают новый release candidate с новой проверкой, а не «тот же, только пересобранный».
+
+Publish должен быть идемпотентным. Если job упал на последнем шаге — пакет в registry уже есть, а GitHub release не создан, — наивный rerun упадёт на первом шаге: npm не даст опубликовать 3.0.0 второй раз. Поэтому каждый шаг сначала читает состояние:
+
+```text
+Read registry
+  → read error → Stop: state unknown
+  → not published → publish verified tgz → check integrity
+  → published → integrity matches manifest? нет → Stop and escalate
+  → да → GitHub release exists? нет → create release notes
+  → да → Done
+```
+
+Первый запуск и повтор проходят через одну state machine: сделанный шаг пропускается, недостающий выполняется. «Есть», «нет» и «ошибка чтения» — три разных состояния; ошибка не значит «нет». И один release run на версию — в GitHub Actions это concurrency group.
+
+npm не разрешает повторно использовать пару `name@version`, даже после unpublish. Плохую версию помечают `npm deprecate` и выпускают patch. Mismatch integrity останавливает job: automation не переписывает внешнюю историю.
+
+## 10. Recovery по состоянию
+
+Publish v3.0.0 упал, первый рефлекс — rerun. Но сначала нужно понять, какие side effects уже случились снаружи: лог упавшего шага этого не скажет.
+
+```text
+> Publish v3.0.0 упал. Посмотри gh run view 9917 --log-failed,
+потом проверь registry и GitHub release. Ничего не перезапускай.
+
+Claude: publish Create GitHub release HTTP 502: Bad Gateway
+Claude: npm view @teamorbit/cli@3.0.0 dist.integrity
+sha512-q1v3...G9w==
+Claude: gh release view v3.0.0
+release not found
+State: package published, integrity matches the manifest;
+tag v3.0.0 on 8f31c2a; release notes missing.
+Options:
+  a) rerun the job - safe, publish checks the registry first
+  b) notes only: gh release create v3.0.0 --notes-file release-notes/v3.0.0.md
+Your call.
+```
+
+Claude собирает состояние и варианты, решение за человеком. Действие выбирается по тому, что нашлось:
+
+- состояние совпало с manifest — докатываем недостающий шаг;
+- integrity другая или tag не на том commit — стоп, owner и разбор, без автоматики;
+- баг в опубликованной версии — ту же версию не переопубликовать: latest переводят на прошлую версию через `npm dist-tag`, плохую помечают `npm deprecate` и выпускают patch;
+- сломалась сама automation — disable path, а обход фиксирует actor, reason и follow-up.
+
+После — короткая note: причина, что изменили в job, кто владеет follow-up. Бесследный bypass создаёт параллельный release path, и команда быстро начинает доверять ему больше, чем gate.
+
 ## Что запомнить
 
 - Merge и release — разные границы: `PR → main` принимает изменение, `main → release` фиксирует состав версии.
@@ -244,3 +353,15 @@ Rollback note — идеальный пример релизного артеф�
 - `ROLLBACK_NOTE.md` содержит last known good tag, revert path, data impact и owner.
 - Действия с тегом/публикацией описаны как план и не выполнены над реальным репозиторием.
 - В материалах нет реальных секретов; если симуляция, она явно помечена.
+- Release skill запускается только человеком (`disable-model-invocation: true`) и останавливается до tag.
+- Skill читает текст changelog fragment, а не только тип в имени файла; version предлагается с основанием.
+- Детерминированная часть release (чистое дерево, зелёный CI, fragments) — в скрипте audit; суждение о version и тексте — в skill.
+- Tag создаёт человек после review proposal, merge и зелёного CI; push tag запускает publish.
+- Publish не пересобирает пакет: берёт проверенный artifact с manifest commit и сверяет integrity.
+- Manifest содержит commit, artifact и integrity; tag не на manifest commit останавливает publish.
+- Publish идемпотентен: state machine сначала читает registry; «есть», «нет» и «ошибка чтения» — разные состояния.
+- Один release run на версию через concurrency group; повторный запуск пропускает сделанные шаги.
+- npm не переиспользует name@version: плохую версию deprecate + patch, mismatch integrity — stop/escalate.
+- Recovery сначала читает состояние: log, registry integrity, GitHub release; потом человек выбирает действие.
+- Совпало с manifest — докатываем шаг; mismatch/tag не тот — стоп; баг версии — dist-tag/deprecate/patch; сломалась automation — disable path с actor/reason/follow-up.
+- Бесследный bypass создаёт параллельный release path; обход фиксируют.

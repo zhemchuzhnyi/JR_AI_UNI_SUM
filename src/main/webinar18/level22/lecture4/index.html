@@ -56,6 +56,7 @@
     <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
       <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
       <a href="../lecture3/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+      <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
     </nav>
     <header>
       <div class="eyebrow">Скрипт, skill, MCP или plugin</div>
@@ -178,6 +179,35 @@ description: Собирает черновик release notes из git log и mer
     </section>
 
     <section>
+      <h2>6. Release-audit и второй пользователь</h2>
+      <p>В TeamOrbit две разные вещи: <code>release-audit.mjs</code> — это script, потому что проверки не требуют суждения, есть exit code и JSON; <code>/release</code> — skill поверх него, потому что version и changelog требуют чтения текста. Skill не заменяет script, а вызывает его — детерминированное остаётся детерминированным. Script Claude напишет по ручному чек-листу за один prompt: механика здесь не главное.</p>
+      <p>Уровней сложности три, и у каждого свой провал:</p>
+      <ul>
+        <li>простой script на одну функцию — без README;</li>
+        <li>средний с аргументами — hook, который не отдебажить;</li>
+        <li>сложный skill, MCP или plugin — plugin для задачи script’а.</li>
+      </ul>
+      <p>Второй пользователь вскрывает окружение автора так же, как чистый runner. Mia из соседней команды впервые запускает <code>/release</code>, и audit падает на первом шаге:</p>
+      <pre><code>&gt; /release
+Claude: Bash node scripts/release-audit.mjs --json
+Error: ENOENT: no such file or directory, open '.release-state.json'
+
+&gt; Разберись, откуда этот файл и почему у Sam он есть. Код пока не меняй.
+Claude: .release-state.json is written by Sam's local npm script
+"prerelease" and is git-ignored. release-audit reads the last tag from it.
+Proposal: read the last tag with git describe --tags --abbrev=0,
+drop the file, add a README section and --help.</code></pre>
+      <p>Пока tool работал только у Sam, это был личный script. Team asset из него получается, когда есть:</p>
+      <ul>
+        <li>README и <code>--help</code> — Mia запускает без автора рядом;</li>
+        <li>owner — Sam чинит, когда ломается сам tool;</li>
+        <li>проверка кем-то кроме автора — запуск Mia ею и стал;</li>
+        <li>disable path — понятно, как выключить skill и выпустить release руками.</li>
+      </ul>
+      <p>Как пилотировать общий инструмент и мерить его пользу — на уровне 24.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Внутренний инструмент — не всегда плагин; лишний уровень упаковки надо поддерживать.</li>
@@ -200,7 +230,14 @@ description: Собирает черновик release notes из git log и mer
         <li>Внутренний инструмент чаще разваливается из-за отсутствия документации и владельца, а не из-за архитектуры.</li>
         <li>Проверяйте готовность к использованию, а не красоту архитектуры.</li>
         <li>Для командного инструмента нужны ещё логи и понятное отключение самого инструмента при поломке.</li>
-      </ul>
+              <li>Release-audit — script (exit code/JSON без суждения), /release — skill поверх него для version и текста changelog.</li>
+        <li>Skill не заменяет script, а вызывает его: детерминированное остаётся детерминированным.</li>
+        <li>Простой script без README, средний hook без отладки, сложный plugin для задачи script — типичные провалы уровней.</li>
+        <li>Второй пользователь вскрывает скрытое состояние окружения автора, как чистый runner.</li>
+        <li>Локальный <code>.release-state.json</code> из личного npm script — скрытая зависимость; замените на <code>git describe --tags --abbrev=0</code> и удалите файл.</li>
+        <li>Team asset требует README/--help, owner, проверки вторым человеком и disable path.</li>
+        <li>Если инструмент не может выключить другой человек без раскопок, это ещё личный helper, а не командный актив.</li>
+</ul>
     </section>
 
     <section>

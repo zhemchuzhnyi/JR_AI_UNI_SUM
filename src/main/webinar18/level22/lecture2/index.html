@@ -56,6 +56,7 @@
     <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
       <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
       <a href="../lecture1/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+      <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
     </nav>
     <header>
       <div class="eyebrow">Документация как docs-as-code артефакт</div>
@@ -228,6 +229,48 @@ public class RefundController {
     </section>
 
     <section>
+      <h2>7. Docs drift: источник правды и uncertainty</h2>
+      <p><code>check:docs</code> покрывает README и <code>--help</code>, но TeamOrbit описан ещё в runbook и FAQ. Просьба «обнови документацию» не сработает — Claude поправит то, что найдёт первым. Дайте ему источник правды и попросите искать:</p>
+      <pre><code>Флаг --timezone изменил public CLI. Источник правды — вывод
+teamorbit export --help. Найди через rg все docs, где описан export
+или время в нём, и сравни с --help. Файлы не меняй.
+Верни: файл:строка, цитата, MISMATCH или OK, и в чём не уверен.</code></pre>
+      <p>Пример результата:</p>
+      <pre><code>$ teamorbit export --help
+--timezone &lt;iana&gt; Timezone for timestamps. Default: UTC
+README.md:41 "Default: UTC" OK
+docs/runbooks/month-end.md:18 "times are in local time" MISMATCH
+docs/cli.md:12 lists flags, no defaults OK
+Uncertain: docs/faq.md:7 "matches your laptop clock" - CLI or web UI?</code></pre>
+      <p>Runbook Claude чинит после вашего «да». Uncertainty закрывает человек: FAQ, как выяснилось, про web UI. Пример из runbook стоит сделать исполняемым и добавить в <code>check:docs</code> — тогда этот drift в следующий раз поймает проверка, а не чья-то память.</p>
+      <p>Правила:</p>
+      <ul>
+        <li>CLI, API, config и env меняются — запускаются targeted docs checks;</li>
+        <li>internal refactor README не трогает — правило «code changed, docs must change» рождает фиктивные правки;</li>
+        <li>docs diff живёт в том же PR — он описывает тот же change.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>8. Генерируй reference, пиши reasoning</h2>
+      <p>Не весь текст стоит синхронизировать руками. Факты, которые уже есть в коде, машина держит точнее человека. Причины и ограничения принадлежат автору решения: из кода их не вывести.</p>
+      <table>
+        <thead><tr><th>Тип знания</th><th>Кто пишет</th><th>Как проверяется</th></tr></thead>
+        <tbody>
+          <tr><td>CLI flags, config reference</td><td>Генератор из кода</td><td>Diff в CI</td></tr>
+          <tr><td>Пример команды, install</td><td>Человек или Claude</td><td>Исполняется в <code>check:docs</code></td></tr>
+          <tr><td>Migration, trade-off, limitation</td><td>Человек, Claude — черновик</td><td>Review</td></tr>
+          <tr><td>Changelog fragment</td><td>Автор PR</td><td>Review вместе с кодом</td></tr>
+        </tbody>
+      </table>
+      <p>Отсюда ход, который не сразу приходит в голову: <strong>просите Claude написать генератор, а не текст</strong>. Справочник устареет к следующему флагу, генератор — нет. В TeamOrbit это <code>scripts/gen-cli-docs.mjs</code>, который строит <code>docs/cli.md</code> из <code>--help</code>.</p>
+      <p>С fragment <code>changes/1842.added.md</code> наоборот: что изменилось, Claude набросает, а что сломается у пользователя, пишет человек:</p>
+      <pre><code>teamorbit export --timezone &lt;iana&gt; — экспорт в заданной зоне, default UTC.
+Раньше бралась локальная зона оператора. Скрипты, которые на неё
+полагались, должны передать --timezone явно.</code></pre>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Документация — часть delivery: README с неверной командой ломает запуск не хуже бага в коде.</li>
@@ -248,7 +291,13 @@ public class RefundController {
         <li>Пример с <code>approvalRequired = true</code>: при изменении поведения API note и runbook должны обновиться вместе с кодом.</li>
         <li>Документация, не совпадающая с кодом/командами/поведением, — дефект поставки, как упавший smoke test.</li>
         <li>В delivery документацию ценят за проверяемость, а не за красоту.</li>
-      </ul>
+              <li>Docs drift ищите по источнику правды (<code>--help</code>, код, config), а не по просьбе «обнови всю документацию».</li>
+        <li>В ответе о drift указывайте файл:строку, цитату, MISMATCH/OK и отдельно неизвестность; uncertainty решает человек.</li>
+        <li>Исполняемые примеры из runbook добавляйте в check:docs; targeted docs checks — только при изменении CLI/API/config/env.</li>
+        <li>Reference (CLI/config) генерируйте из кода; reasoning, migration, trade-off и ограничения пишут человек и Claude-черновик.</li>
+        <li>Просите Claude написать генератор reference, а не править текст руками.</li>
+        <li>Changelog fragment: изменения набрасывает Claude, влияние на пользователя формулирует человек; всё проходит review в том же PR.</li>
+</ul>
     </section>
 
     <section>

@@ -216,6 +216,57 @@ public class RefundController {
 
 Документация наконец ведёт себя как инженерный артефакт: не «текст, который надо приложить», а часть рабочей системы. Совпадает с кодом, командами и поведением — помогает двигаться быстрее; не совпадает — такой же дефект поставки, как упавший smoke test. Поэтому документацию в delivery ценят не за красоту, а за проверяемость.
 
+## 7. Docs drift: источник правды и uncertainty
+
+`check:docs` покрывает README и `--help`, но TeamOrbit описан ещё в runbook и FAQ. Просьба «обнови документацию» не сработает — Claude поправит то, что найдёт первым. Дайте ему источник правды и попросите искать:
+
+```text
+Флаг --timezone изменил public CLI. Источник правды — вывод
+teamorbit export --help. Найди через rg все docs, где описан export
+или время в нём, и сравни с --help. Файлы не меняй.
+Верни: файл:строка, цитата, MISMATCH или OK, и в чём не уверен.
+```
+
+Пример результата:
+
+```text
+$ teamorbit export --help
+--timezone <iana> Timezone for timestamps. Default: UTC
+README.md:41 "Default: UTC" OK
+docs/runbooks/month-end.md:18 "times are in local time" MISMATCH
+docs/cli.md:12 lists flags, no defaults OK
+Uncertain: docs/faq.md:7 "matches your laptop clock" - CLI or web UI?
+```
+
+Runbook Claude чинит после вашего «да». Uncertainty закрывает человек: FAQ, как выяснилось, про web UI. Пример из runbook стоит сделать исполняемым и добавить в `check:docs` — тогда этот drift в следующий раз поймает проверка, а не чья-то память.
+
+Правила:
+
+- CLI, API, config и env меняются — запускаются targeted docs checks;
+- internal refactor README не трогает — правило «code changed, docs must change» рождает фиктивные правки;
+- docs diff живёт в том же PR — он описывает тот же change.
+
+## 8. Генерируй reference, пиши reasoning
+
+Не весь текст стоит синхронизировать руками. Факты, которые уже есть в коде, машина держит точнее человека. Причины и ограничения принадлежат автору решения: из кода их не вывести.
+
+| Тип знания | Кто пишет | Как проверяется |
+|---|---|---|
+| CLI flags, config reference | Генератор из кода | Diff в CI |
+| Пример команды, install | Человек или Claude | Исполняется в `check:docs` |
+| Migration, trade-off, limitation | Человек, Claude — черновик | Review |
+| Changelog fragment | Автор PR | Review вместе с кодом |
+
+Отсюда ход, который не сразу приходит в голову: **просите Claude написать генератор, а не текст**. Справочник устареет к следующему флагу, генератор — нет. В TeamOrbit это `scripts/gen-cli-docs.mjs`, который строит `docs/cli.md` из `--help`.
+
+С fragment `changes/1842.added.md` наоборот: что изменилось, Claude набросает, а что сломается у пользователя, пишет человек:
+
+```text
+teamorbit export --timezone <iana> — экспорт в заданной зоне, default UTC.
+Раньше бралась локальная зона оператора. Скрипты, которые на неё
+полагались, должны передать --timezone явно.
+```
+
 ## Что запомнить
 
 - Документация — часть delivery: README с неверной командой ломает запуск не хуже бага в коде.
@@ -259,3 +310,9 @@ public class RefundController {
 - В PR/docs gate есть checklist для README/API/runbook, проверки примеров и секретов.
 - В документации нет выдуманных endpoints, env vars, команд и реальных секретов.
 - Если реальный Claude/CI не запускался, симуляция явно помечена.
+- Docs drift ищите по источнику правды (`--help`, код, config), а не по просьбе «обнови всю документацию».
+- В ответе о drift указывайте файл:строку, цитату, MISMATCH/OK и отдельно неизвестность; uncertainty решает человек.
+- Исполняемые примеры из runbook добавляйте в check:docs; targeted docs checks — только при изменении CLI/API/config/env.
+- Reference (CLI/config) генерируйте из кода; reasoning, migration, trade-off и ограничения пишут человек и Claude-черновик.
+- Просите Claude написать генератор reference, а не править текст руками.
+- Changelog fragment: изменения набрасывает Claude, влияние на пользователя формулирует человек; всё проходит review в том же PR.

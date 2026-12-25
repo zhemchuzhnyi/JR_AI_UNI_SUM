@@ -144,6 +144,39 @@ Checklist проверяет не красоту архитектуры, а **г
 
 Когда инструментом пользуется команда, кроме README и owner почти сразу нужны ещё две прозаичные вещи: где смотреть логи и как выключить сам инструмент, если сломается уже он. Без этого даже хороший script или skill остаётся хрупким helper-инструментом, который прекрасно живёт ровно до первого плохого дня.
 
+## 6. Release-audit и второй пользователь
+
+В TeamOrbit две разные вещи: `release-audit.mjs` — это script, потому что проверки не требуют суждения, есть exit code и JSON; `/release` — skill поверх него, потому что version и changelog требуют чтения текста. Skill не заменяет script, а вызывает его — детерминированное остаётся детерминированным. Script Claude напишет по ручному чек-листу за один prompt: механика здесь не главное.
+
+Уровней сложности три, и у каждого свой провал:
+
+- простой script на одну функцию — без README;
+- средний с аргументами — hook, который не отдебажить;
+- сложный skill, MCP или plugin — plugin для задачи script’а.
+
+Второй пользователь вскрывает окружение автора так же, как чистый runner. Mia из соседней команды впервые запускает `/release`, и audit падает на первом шаге:
+
+```text
+> /release
+Claude: Bash node scripts/release-audit.mjs --json
+Error: ENOENT: no such file or directory, open '.release-state.json'
+
+> Разберись, откуда этот файл и почему у Sam он есть. Код пока не меняй.
+Claude: .release-state.json is written by Sam's local npm script
+"prerelease" and is git-ignored. release-audit reads the last tag from it.
+Proposal: read the last tag with git describe --tags --abbrev=0,
+drop the file, add a README section and --help.
+```
+
+Пока tool работал только у Sam, это был личный script. Team asset из него получается, когда есть:
+
+- README и `--help` — Mia запускает без автора рядом;
+- owner — Sam чинит, когда ломается сам tool;
+- проверка кем-то кроме автора — запуск Mia ею и стал;
+- disable path — понятно, как выключить skill и выпустить release руками.
+
+Как пилотировать общий инструмент и мерить его пользу — на уровне 24.
+
 ## Что запомнить
 
 - Внутренний инструмент — не всегда плагин; лишний уровень упаковки надо поддерживать.
@@ -189,3 +222,10 @@ Checklist проверяет не красоту архитектуры, а **г
 - Checklist tool-readiness пройден или явно отмечено, что осталось проверить.
 - Нет plugin/MCP там, где достаточно скрипта или project-level skill.
 - Если реальный Claude/CI не запускался, симуляция явно помечена.
+- Release-audit — script (exit code/JSON без суждения), /release — skill поверх него для version и текста changelog.
+- Skill не заменяет script, а вызывает его: детерминированное остаётся детерминированным.
+- Простой script без README, средний hook без отладки, сложный plugin для задачи script — типичные провалы уровней.
+- Второй пользователь вскрывает скрытое состояние окружения автора, как чистый runner.
+- Локальный `.release-state.json` из личного npm script — скрытая зависимость; замените на `git describe --tags --abbrev=0` и удалите файл.
+- Team asset требует README/--help, owner, проверки вторым человеком и disable path.
+- Если инструмент не может выключить другой человек без раскопок, это ещё личный helper, а не командный актив.

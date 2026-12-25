@@ -1,0 +1,114 @@
+# Практика вебинара 18 — TeamOrbit: release pipeline от ветки до опубликованной версии
+
+**Цель:** пройти одно изменение TeamOrbit от PR до release proposal и разобрать границы полномочий: где действует Claude, где срабатывают hook/CI, где решение принимает человек. В конце — проверить, что внутренний инструмент готов для второго пользователя и что recovery после сбоя publish опирается на состояние, а не на слепой rerun.
+
+## Что получится
+
+Вы соберёте в учебной папке компактный пакет артефактов для вымышленного изменения TeamOrbit — флага `teamorbit export --timezone` (default UTC):
+
+- `GATE_POLICY.md` — кто имеет право блокировать, как check попадает в observe/required и таблица «решает Claude / применяется всегда»;
+- `docs/` и `changes/1842.added.md` — docs drift, источник правды `--help`, генератор `docs/cli.md`, fragment с описанием изменения;
+- `skills/release/SKILL.md` и `RELEASE_PROPOSAL.md` — release skill с ручным запуском, proposal версии и основание, остановка до tag;
+- `RELEASE_MANIFEST.md` и `PUBLISH_STATE_MACHINE.md` — продвижение проверенного artifact и идемпотентный publish;
+- `RECOVERY_NOTE.md` — разбор падения publish по состоянию;
+- `TOOL_READINESS.md` — проверка инструмента вторым пользователем;
+- `FINAL_CHECKLIST.md` и `EVIDENCE_LOG.md` — итоговая сверка и след выполнения.
+
+## Безопасность и рамки
+
+- Используйте только вымышленные данные, локальную папку и фейковые SHA/checksum/имена пакетов.
+- Не создавайте реальных тегов, не публикуйте пакеты в npm, не запускайте `gh release create`, не меняйте GitHub-репозиторий и не используйте реальные токены.
+- Если Claude Code, Git, GitHub CLI, npm или CI недоступны, выполните шаги вручную и пометьте результаты как симуляцию. Критерии проверки от этого не меняются.
+- Все команды вроде `git tag`, `git push origin`, `npm publish`, `gh release create` описывайте только как план/пример, без выполнения.
+
+## Исходная ситуация
+
+TeamOrbit — CLI-инструмент команды для планирования смен. В ветке появляется небольшое изменение: у команды `teamorbit export` возникает флаг `--timezone <iana>`, default — UTC (раньше бралась локальная зона оператора). Изменение проходит маршрут:
+
+```text
+Claude: change
+  → Stop hook: check:docs
+  → Claude: docs fix
+  → CI: required checks
+  → advisory: /code-review
+  → Human: merge
+  → Claude: /release proposal
+  → Human: review and tag
+  → CI: publish
+  → при сбое: Claude собирает состояние, Human выбирает действие
+```
+
+Три роли: Claude решает и готовит артефакты; Claude Code и CI применяют hook/checks; человек делает merge, tag и выбирает действие после сбоя.
+
+## Шаг 1. Изменение, docs drift и источник правды
+
+1. Создайте учебную папку `teamorbit-release-practice` с небольшим git-репозиторием (или его имитацией): `README.md`, `docs/runbook.md`, `docs/faq.md`, `docs/cli.md`, `scripts/`, `changes/`, `release-notes/`, `package.json`-заглушка.
+2. Зафиксируйте вымышленный вывод источника правды:
+
+   ```text
+   $ teamorbit export --help
+   --timezone <iana> Timezone for timestamps. Default: UTC
+   ```
+
+3. Внесите управляемый docs drift: в `README.md` пусть будет `Default: UTC` (OK), в `docs/runbook.md` — фраза «times are in local time» (MISMATCH), в `docs/faq.md` — двусмысленное «matches your laptop clock» (uncertainty: CLI или web UI?), в `docs/cli.md` — список флагов без default (OK).
+4. Сформулируйте узкий запрос к Claude: сравнить все упоминания `export`/времени в docs с выводом `teamorbit export --help`, файлы не менять, вернуть `файл:строка`, цитату, `MISMATCH`/`OK` и отдельно неуверенность. Если Claude CLI недоступен, выполните сравнение вручную и оформите как симуляцию.
+5. Исправьте runbook по источнику правды; FAQ отметьте как вопрос человеку (в итоге выясняется, что речь о web UI) — не правьте догадкой. Сделайте пример runbook исполняемым и добавьте его в описание `check:docs`. Создайте `scripts/gen-cli-docs.mjs` (или опишите генератор) и `docs/cli.md` как генерируемый из `--help`; запишите в `changes/1842.added.md`, что изменилось (default local → UTC) и что сломается у пользователя (скриптам нужно передавать `--timezone` явно).
+
+## Шаг 2. Право блокировать, Stop hook и /code-review
+
+1. Создайте `GATE_POLICY.md`. Опишите, что новая проверка начинает в `observe`, а в `required` переходит только после проверки на истории PR и исправления шума; у блокирующей проверки есть воспроизводимый факт и named owner. Добавьте вымышленный результат прогона `npm run check:docs` по 20 PR: `would-block: 4`, `real drift: #1790, #1803, #1822`, `noise: #1811`, `median run: 41 sec`, вывод «one false block too many» и решение вернуть checker в доработку.
+2. Внесите таблицу «Решает Claude / Применяется всегда»: что делать (prompt/CLAUDE.md/skills vs hooks/manual skills), что можно трогать (classifier vs deny rules/sandbox/managed settings), когда готово (evidence/`/goal`/`/code-review` vs tests/typecheck/Stop hook/CI), последнее слово (сводка Claude vs branch protection/человек). Отметьте, что `<code>/code-review</code>` — advisory lead, а не status.
+3. Добавьте в заметки конфигурацию Stop hook с командой `npm run check:docs 1>&2 || exit 2` (только как артефакт, без реального подключения) и опишите вывод `FAIL cli-doc-contract` с `reproduce` и `owner`, который Claude исправляет. Отметьте ограничения: hook на каждом конце хода, после 8 блоков Claude завершает ход сам, на Windows нужен Git Bash или PowerShell-команда с exit 2.
+4. Опишите `/code-review` как фоновый независимый субагент: находка 1 — неизвестная зона молча падает в UTC с exit 0 (настоящий баг), находка 2 — `Intl.DateTimeFormat` создаётся на каждую строку (cleanup). Обе advisory; выберите первую, опишите contract test «неизвестная зона → exit 1 и сообщение с именем зоны» по циклу red → fix; отметьте, что вторую не трогаем и все находки подряд не правим.
+
+## Шаг 3. Release skill и proposal
+
+1. Создайте `skills/release/SKILL.md` с frontmatter `name: release`, `description` и `disable-model-invocation: true`. В шагах укажите: запустить `node scripts/release-audit.mjs --json` и остановиться при красном audit; собрать `changes/*.md` после последнего tag, читать текст fragment, а не только тип имени; предложить SemVer с основанием; перенести fragments в `CHANGELOG.md`; написать `release-notes/v<version>.md` и обновить `version` в `package.json`; создать ветку/commit/PR; **не создавать и не пушить tag**.
+2. Создайте упрощённый `scripts/release-audit.mjs` или его заглушку, которая возвращает JSON вида `{"branch":"main","clean":true,"ci":"success","fragments":2}`. Опишите, что детерминированная часть живёт в скрипте, а суждение о version/changelog — в skill.
+3. Сымитируйте `/release`: proposal `v3.0.0 (major)`, основание — fragment `1842.added.md` меняет default export zone local → UTC и описание содержит breaking change, хотя тип файла говорит `added`; альтернатива для команды — `v2.8.0` (minor), если смена default не считается breaking. Запишите это в `RELEASE_PROPOSAL.md`; отметьте, что tag не создан, а команды `git tag v3.0.0 <merge-sha>` и `git push origin v3.0.0` — план после review, merge и зелёного CI на merge commit. Ничего не выполняйте.
+
+## Шаг 4. Продвижение artifact и идемпотентный publish
+
+1. В `RELEASE_MANIFEST.md` опишите manifest для вымышленного merge commit `8f31c2a`: файл `teamorbit-cli-3.0.0.tgz`, integrity (например, `sha512-q1v3...G9w==`), отметку, что manifest пишет CI при сборке merge commit, а не release proposal. Опишите publish flow: tag должен стоять на manifest commit → download artifact этого commit → integrity matches manifest → publish того же `.tgz`; иначе Stop. Отметьте: потерянный artifact → новый release candidate с новой проверкой, не пересборка «того же».
+2. Опишите `PUBLISH_STATE_MACHINE.md` как state machine: Read registry → read error → Stop state unknown; not published → publish verified tgz → check integrity; published → integrity matches manifest? нет → Stop/escalate; да → GitHub release exists? нет → create release notes; да → Done. Подчеркните три состояния «есть / нет / ошибка чтения» и concurrency group «один release run на версию».
+3. Зафиксируйте правило npm: `name@version` нельзя переиспользовать даже после unpublish; плохую версию помечают `npm deprecate` и выпускают patch; mismatch integrity — stop/escalate, automation не переписывает внешнюю историю.
+
+## Шаг 5. Recovery по состоянию
+
+1. Создайте `RECOVERY_NOTE.md` для вымышленного сбоя publish: `publish Create GitHub release HTTP 502: Bad Gateway`; проверка registry показывает package published и integrity совпадает с manifest; `gh release view v3.0.0` — release not found; tag на `8f31c2a`.
+2. Опишите два варианта: rerun job (безопасен, потому что publish сначала читает registry) или создать только release notes из `release-notes/v3.0.0.md`. Решение принимает человек; запишите выбранный вариант и обоснование.
+3. Добавьте в `RECOVERY_NOTE.md` правила для других состояний: совпало с manifest — докатываем недостающий шаг; integrity не совпала или tag не на том commit — stop, owner, без автоматики; баг в опубликованной версии — `npm dist-tag` latest на прошлую версию, `npm deprecate` плохой версии и patch; сломалась automation — disable path, bypass фиксирует actor, reason и follow-up. Завершите короткой note: причина, изменение в job, owner follow-up.
+
+## Шаг 6. Второй пользователь и tool readiness
+
+1. Создайте `TOOL_READINESS.md`. Опишите ситуацию Mia из соседней команды: `/release` падает с `Error: ENOENT: no such file or directory, open '.release-state.json'`; выясняется, что файл пишет личный npm script Sam’а `prerelease`, а `release-audit` читает из него last tag.
+2. Опишите исправление: читать last tag через `git describe --tags --abbrev=0`, удалить скрытый `.release-state.json`, добавить README-раздел и `--help`. Сделайте вывод: второй пользователь вскрывает окружение автора, как чистый runner; локальный файл — скрытая зависимость.
+3. Отметьте критерии team asset: README и `--help`, owner (Sam), проверка вторым человеком (запуск Mia), disable path (как выключить skill и выпустить release вручную). Отметьте, что пилотирование и измерение пользы — тема уровня 24.
+
+## Шаг 7. Финальный чек-лист
+
+Заполните `FINAL_CHECKLIST.md` по четырём вопросам презентации и приложите к `EVIDENCE_LOG.md`:
+
+1. Проверка, которая блокирует, воспроизводится без модели и имеет owner?
+2. «Готово» подтверждает правая колонка — hook, CI, человек, — а не сводка Claude?
+3. Необратимый шаг — tag, publish — делает человек или job, который сначала читает состояние?
+4. Инструмент, на который опирается команда, работает у второго человека и выключается без раскопок?
+
+Зафиксируйте итог по цепочке: CHANGE PR 1842 → LOCAL Stop hook/check:docs и contract test → PR required checks + advisory `/code-review` → DOCS README/runbook/FAQ/fragment → RELEASE proposal и tag человеком → PUBLISH same tgz/integrity/notes → TOOL release-audit с owner и вторым пользователем. Каждое «нет» в чек-листе — место, где automation пока остаётся advisory.
+
+## Проверка
+
+- Docs drift найден по источнику правды `--help`; указаны `файл:строка`, цитата, `MISMATCH`/`OK`, отдельно uncertainty; runbook исправлен, FAQ закрыт человеком.
+- `docs/cli.md` описан как генерируемый из `--help`; fragment `changes/1842.added.md` содержит, что изменилось и что сломается у пользователя.
+- В `GATE_POLICY.md` есть observe → required, named owner, правило «один ложный блок — рано», таблица «решает Claude / применяется всегда», Stop hook с `reproduce`/`owner`, ограничения hook и advisory-роль `/code-review`; находка-баг превращена в contract test.
+- В `skills/release/SKILL.md` стоит `disable-model-invocation: true`, шаги заканчиваются до tag; `RELEASE_PROPOSAL.md` содержит v3.0.0 major с основанием и вариант minor, tag не создан.
+- `RELEASE_MANIFEST.md` связывает commit, artifact и integrity; publish не пересобирает пакет; tag не на manifest commit останавливает flow.
+- `PUBLISH_STATE_MACHINE.md` различает published / not published / read error, проверяет integrity и GitHub release, предусматривает concurrency group и правило deprecate + patch.
+- `RECOVERY_NOTE.md` для 502 содержит наблюдаемое состояние, варианты rerun / notes only, выбор человека, note с причиной, изменением job и owner follow-up; описаны mismatch-stop и отключение automation.
+- `TOOL_READINESS.md` описывает скрытый `.release-state.json`, замену на `git describe --tags --abbrev=0`, README/`--help`, owner, второго пользователя и disable path.
+- `FINAL_CHECKLIST.md` отвечает на четыре вопроса; `EVIDENCE_LOG.md` содержит цель, входы, решения и пометки симуляции.
+- Нет реальных секретов, реальных тегов, публикаций, push и изменений во внешних сервисах.
+
+## Если инструменты недоступны
+
+Если Claude Code, Git, GitHub CLI, npm или CI недоступны: выполните шаги 1–7 вручную в редакторе. Все выводы `--help`, прогоны `check:docs`, `/release`, publish и recovery оформите как явно помеченные симуляции с ожидаемыми JSON/логами и решениями человека. Не создавайте реальные теги, не публикуйте пакеты и не используйте реальные токены. Критерии проверки те же.

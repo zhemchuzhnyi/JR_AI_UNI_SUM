@@ -55,6 +55,7 @@
   <main>
     <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
       <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
     </nav>
     <header>
       <div class="eyebrow">Quality gate как граница решения</div>
@@ -237,6 +238,67 @@
     </section>
 
     <section>
+      <h2>8. Право блокировать: observe → required</h2>
+      <p>Gate — зависимость всей команды: он решает, пойдёт ли чужой PR дальше, и за его шум платят все. Поэтому новая проверка начинает в режиме <strong>observe</strong>: сигналит, но не блокирует. Если required check идёт 18 минут и иногда краснеет без изменений в коде, через неделю команда жмёт rerun, не открывая лог, — такой gate проверяет уже не качество, а терпение.</p>
+      <p>Данные для решения даёт Claude: можно прогнать check по истории PR в отдельном временном <code>git worktree</code> и попросить ничего не исправлять, а вернуть, сколько PR check заблокировал бы, где реальный drift, а где шум. Пример:</p>
+      <pre><code>20 PRs checked, would-block: 4
+real drift: #1790, #1803, #1822
+noise: #1811 README table reformatted, values unchanged
+median run: 41 sec</code></pre>
+      <p>Один ложный блок из четырёх — это уже рано для required: сначала чинят checker, потом дают право. Блокирует только воспроизводимый факт с названным owner, всё остальное остаётся advisory. Право блокировать выдают и отзывают: шумный check возвращается в observe, пока его не починят, а порог зависит от цены ложного блока и пропущенного риска.</p>
+    </section>
+
+    <section>
+      <h2>9. Кто решает, кто применяет</h2>
+      <p>В документации Claude Code есть простая граница: инструкцию из prompt, <code>CLAUDE.md</code> или skill читает модель и решает, следовать ли ей. Hook, deny rule и CI исполняются каждый раз, что бы модель ни решила.</p>
+      <table>
+        <thead><tr><th>Вопрос</th><th>Решает Claude</th><th>Применяется всегда</th></tr></thead>
+        <tbody>
+          <tr><td>Что делать</td><td>prompt, <code>CLAUDE.md</code>, skills, которые Claude берёт сам</td><td>hooks; skills, которые запускаете только вы</td></tr>
+          <tr><td>Что можно трогать</td><td>classifier в auto mode</td><td>deny rules, sandbox в strict mode, managed settings</td></tr>
+          <tr><td>Когда готово</td><td>просьба об evidence, <code>/goal</code>, <code>/code-review</code></td><td>tests, typecheck, Stop hook, CI</td></tr>
+          <tr><td>Последнее слово</td><td>сводка Claude о сделанном</td><td>branch protection, человек, который одобряет merge</td></tr>
+        </tbody>
+      </table>
+      <p>Блокировать имеет право только правая колонка. Находка <code>/code-review</code> — это lead, а не status: несколько AI-ревьюеров дают несколько гипотез, а не кворум для merge. Если находка повторяется и её можно проверить без модели, её переносят вправо — в test или check. Строка про skills ещё пригодится в release: skill с ручным запуском тоже относится к правой колонке.</p>
+    </section>
+
+    <section>
+      <h2>10. Stop hook как gate</h2>
+      <p>Claude говорит «готово» — но это утверждение, а не evidence. Stop hook превращает проверку в условие окончания хода: пока <code>check:docs</code> красный, Claude Code не даст ходу закончиться и вернёт Claude вывод проверки.</p>
+      <pre><code>{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "npm run check:docs 1&gt;&amp;2 || exit 2" }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+      <p>Типичный сценарий: Claude добавил <code>--timezone</code> и прогнал <code>npm test</code> (42 passed), но Stop hook возвращает <code>FAIL cli-doc-contract</code>: <code>--timezone defaults to UTC; README says local</code>, <code>reproduce: npm run check:docs -- export</code>, <code>owner: sam@teamorbit</code>. Claude читает вывод как человек, исправляет README и повторно проходит проверку. Тот же <code>npm run check:docs</code> после починки checker стоит required job в CI, так что локальный gate и gate в PR не расходятся.</p>
+      <p>Две практические детали:</p>
+      <ul>
+        <li>hook срабатывает на каждом конце хода, даже после ответа на вопрос, — проверка должна укладываться в секунды;</li>
+        <li>после 8 блоков подряд без вызова инструмента Claude Code завершает ход сам — сломанный checker не запрёт сессию.</li>
+      </ul>
+      <p>Команда hook записана в bash-синтаксисе. На native Windows без Git Bash shell-hook выполняется в PowerShell, где <code>1&gt;&amp;2 || exit 2</code> не разберётся: hook упадёт, и ход закончится без проверки. Поставьте Git for Windows или задайте <code>"shell": "powershell"</code> с отдельной командой, которая возвращает exit 2.</p>
+    </section>
+
+    <section>
+      <h2>11. Advisory через /code-review</h2>
+      <p>Stop hook ловит то, что можно выразить командой; ошибку в логике он не увидит. Здесь нужен взгляд со стороны: <code>/code-review</code> ревьюит ветку в фоновом субагенте, который не видел вашего разговора и не разделяет рассуждений, из которых родился код.</p>
+      <p>Пример находок для <code>feature/export-timezone</code>:</p>
+      <ul>
+        <li>неизвестное значение <code>--timezone</code> вроде <code>"Europe/Pari"</code> молча падает в UTC, экспорт идёт не в той зоне и завершается с exit 0;</li>
+        <li><code>Intl.DateTimeFormat</code> создаётся для каждой строки, его можно создать один раз на экспорт.</li>
+      </ul>
+      <p>Обе находки — советы, merge они не блокируют. Решаете вы: первая — настоящий баг, вторая — cleanup на потом. Первую мало починить, её стоит закрепить: попросить contract test «неизвестная зона → exit 1 и сообщение с именем зоны», сначала red, потом fix; после этого test попадает в <code>npm test</code>, а тот — в required checks. Без этого шага находка осталась бы в разговоре и забылась.</p>
+      <p>Не чините всё подряд: ревьюер, которого попросили найти проблемы, всегда что-нибудь найдёт, и правка каждой находки плодит лишние абстракции и тесты на невозможные случаи. В Team и Enterprise похожее ревью на каждом PR делает managed Code Review на GitHub; его check run завершается <code>neutral</code> и merge тоже не блокирует. Локальный <code>/code-review</code> работает на любом плане.</p>
+    </section>
+
+    <section>
       <h2>Что запомнить</h2>
       <ul>
         <li>Harness — инструменты обратной связи во время работы; quality gate — граница решения на PR/merge/release/demo.</li>
@@ -259,7 +321,15 @@
         <li>В CI blocking deterministic job и advisory AI-review должны быть раздельными; <code>continue-on-error</code> для AI-слоя.</li>
         <li>Человек не заменяет тесты, а тесты не заменяют человека.</li>
         <li>Итоговая надёжность delivery — когда gate формально и объяснимо подтверждает, что change прошёл проверки.</li>
-      </ul>
+              <li>Новая проверка начинает в observe и становится required только после проверки на истории PR и исправления шума.</li>
+        <li>Блокировать может только воспроизводимый факт с названным owner; право блокировать выдают и отзывают.</li>
+        <li>Левая колонка (prompt, CLAUDE.md, skills) — решения Claude; правая (hooks, deny rules, CI, branch protection) — применяется всегда.</li>
+        <li><code>/code-review</code> — advisory lead, а не status и не кворум для merge; проверяемую находку переводят в test/check.</li>
+        <li>Stop hook делает проверку условием окончания хода и возвращает Claude понятный вывод с reproduce и owner.</li>
+        <li>Hook должен быть быстрым; после 8 блоков без вызова инструмента Claude Code завершает ход сам.</li>
+        <li>На Windows bash-синтаксис hook требует Git Bash или отдельной PowerShell-команды с exit 2.</li>
+        <li><code>/code-review</code> работает в фоновом независимом контексте; реальный баг закрепляют contract test, а не правят все находки подряд.</li>
+</ul>
     </section>
 
     <section>
