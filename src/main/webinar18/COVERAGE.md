@@ -1,6 +1,6 @@
 # Покрытие вебинара 18
 
-Сверка презентации вебинара 18 **«Release с Claude Code: quality gates, документация и internal tools»** с четырьмя лекциями уровня 22 и практикой TeamOrbit. Материалы покрывают маршрут изменения TeamOrbit от ветки до опубликованной версии: кто решает и кто применяет, право блокировать, Stop hook и advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, продвижение artifact, идемпотентный publish, recovery по состоянию и проверку инструмента вторым пользователем.
+Сверка презентации вебинара 18 **«Release с Claude Code: quality gates, документация и internal tools»** с пятью лекциями уровня 22 и практикой TeamOrbit. Материалы покрывают маршрут изменения TeamOrbit от ветки до опубликованной версии: кто решает и кто применяет, право блокировать, Stop hook и advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, продвижение artifact, идемпотентный publish, recovery по состоянию и проверку инструмента вторым пользователем.
 
 **Презентация:** https://ru-claude-code-18-e816.javarush-university.workers.dev/
 
@@ -50,7 +50,7 @@
 | Идемпотентный publish: state machine читает registry; published/not published/read error — разные состояния | Лекция 3 (§9); практика, шаг 4 | Покрыто |
 | Publish state machine: проверка integrity, создание release notes при отсутствии, Done при наличии; concurrency group на версию | Лекция 3 (§9); практика, шаг 4 | Покрыто |
 | npm не переиспользует `name@version`; плохая версия → `npm deprecate` + patch; mismatch integrity → stop/escalate | Лекция 3 (§9); практика, шаг 4 | Покрыто |
-| Recovery по состоянию: `gh run view --log-failed`, registry integrity, GitHub release; не жать rerun вслепую | Лекция 3 (§10); практика, шаг 5 | Покрыто |
+| Recovery по состоянию: `gh run view --log-failed`, registry integrity, GitHub release; не жать rerun вслепую | Лекция 3 (§10); лекция 5 (§3–5); практика, шаг 5 | Покрыто |
 | Состояние package published / integrity matches / tag on commit / release notes missing; варианты rerun или notes only, решение человека | Лекция 3 (§10); практика, шаг 5 | Покрыто |
 | Правила recovery: state matches manifest → докатить шаг; mismatch/tag не тот → stop owner; bad published version → dist-tag/deprecate/patch; automation сломана → disable path | Лекция 3 (§10); практика, шаг 5 | Покрыто |
 | Bypass фиксирует actor, reason, follow-up; note с причиной, изменением job и owner; бесследный bypass создаёт параллельный release path | Лекция 3 (§10); практика, шаг 5 | Покрыто |
@@ -59,7 +59,7 @@
 | Провалы уровней: простой script без README; средний с аргументами без отладки; сложный plugin для задачи script | Лекция 4 (§6); практика, шаг 6 | Покрыто |
 | Второй пользователь Mia: `ENOENT .release-state.json` из локального npm script Sam, git-ignored; скрытое окружение автора | Лекция 4 (§6); практика, шаг 6 | Покрыто |
 | Исправление: last tag через `git describe --tags --abbrev=0`, удалить файл, README-раздел и `--help` | Лекция 4 (§6); практика, шаг 6 | Покрыто |
-| Team asset: README/`--help`, owner, проверка вторым человеком, disable path; пилотирование и метрики — уровень 24 | Лекция 4 (§5–6); практика, шаг 6 | Покрыто |
+| Team asset: README/`--help`, owner, проверка вторым человеком, disable path; пилотирование и метрики — уровень 24 | Лекция 4 (§5–6); лекция 5 (§2); практика, шаг 6 | Покрыто |
 | Финальный чек-лист из четырёх вопросов и сводка CHANGE/PR/DOCS/RELEASE/PUBLISH/TOOL | Практика, шаг 7; лекции 1–4 | Покрыто |
 | Практика вебинара 18 | `webinar18/practice/` | Покрыто |
 
@@ -105,6 +105,7 @@
 | 2. Документация как docs-as-code артефакт | 8 | есть | docs drift, генератор reference, fragment |
 | 3. Release automation и граница действий | 10 | есть | release skill, manifest/integrity, идемпотентный publish, recovery |
 | 4. Скрипт, skill, MCP или plugin | 6 | есть | release-audit script + `/release`, второй пользователь, disable path |
+| 5. Automation failure recovery | 5 | есть | failure path, rerun/rollback/disable, postmortem, automation maturity |
 
 - В каждой лекции ровно одна практика на 15–25 минут; она сохранена в конце.
 - Отдельная практика вебинара: `webinar18/practice/`.
@@ -121,4 +122,4 @@
 
 ## Итог
 
-Уровень 22 покрывает презентацию вебинара 18: право блокировать и observe → required, разделение «решает Claude / применяется всегда», Stop hook как gate, advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, продвижение artifact и идемпотентный publish, recovery по состоянию, выбор инструмента script/skill/MCP/plugin и проверку вторым пользователем. Все четыре лекции, практика TeamOrbit и аудит покрытия собраны.
+Уровень 22 покрывает презентацию вебинара 18: право блокировать и observe → required, разделение «решает Claude / применяется всегда», Stop hook как gate, advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, продвижение artifact и идемпотентный publish, recovery по состоянию, выбор инструмента script/skill/MCP/plugin и проверку вторым пользователем. Все пять лекций, практика TeamOrbit и аудит покрытия собраны.

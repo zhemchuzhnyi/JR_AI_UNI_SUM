@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Automation failure recovery: failure path до внедрения, owner/logs/rerun/rollback/disable, классификация сбоя, triage через Claude, три реакции и postmortem/automation maturity as system.">
+  <title>Claude Code — 22 уровень, лекция 5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111318;
+      --panel: #1a1e26;
+      --text: #f1f2f4;
+      --muted: #a5adba;
+      --accent: #f5a66b;
+      --line: #303642;
+      --green: #a8d8a0;
+      --warn: #ffd08b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 85% 0, #33261f 0, transparent 34rem), var(--bg);
+      color: var(--text);
+      font: 16px/1.7 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { width: min(940px, calc(100% - 36px)); margin: 0 auto; padding: 56px 0 80px; }
+    .eyebrow { color: var(--accent); font-size: .78rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 10px 0 8px; font-size: clamp(2.2rem, 7vw, 4.4rem); line-height: 1.05; letter-spacing: -.055em; }
+    .subtitle, .muted { color: var(--muted); }
+    .lead, section, .callout { margin-top: 28px; padding: 25px 28px; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+    .lead { border-color: #70503c; font-size: 1.12rem; }
+    h2 { margin: 0 0 14px; font-size: 1.35rem; letter-spacing: -.02em; }
+    h3 { margin: 22px 0 8px; font-size: 1.05rem; }
+    p { margin: 10px 0; }
+    ul, ol { margin: 10px 0 0; padding-left: 1.3rem; }
+    li { margin: 7px 0; }
+    strong { color: #fff; }
+    .callout { border-left: 4px solid var(--accent); font-size: 1.1rem; font-weight: 650; }
+    pre { overflow-x: auto; margin: 14px 0 0; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: #101218; color: #d8e0ec; font: .88rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { color: var(--green); }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: .95rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--accent); font-weight: 650; }
+    tr:last-child td { border-bottom: 0; }
+    footer { margin-top: 32px; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 700px) {
+      main { padding-top: 36px; }
+      .lead, section, .callout { padding: 20px; }
+      table { font-size: .88rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="Навигация по конспекту" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 22px;font-size:.9rem;">
+      <a href="../../../index.html" style="color:#f5a66b;text-decoration:none;">← Все конспекты</a>
+      <a href="../lecture4/index.html" style="color:#f5a66b;text-decoration:none;">← Предыдущая</a>
+      <a href="../../practice/index.html" style="color:#f5a66b;text-decoration:none;">Практика вебинара</a>
+    </nav>
+    <header>
+      <div class="eyebrow">Automation failure recovery</div>
+      <h1>Claude Code</h1>
+      <div class="subtitle">22 уровень · лекция 5</div>
+    </header>
+
+    <div class="lead">
+      Автоматизация масштабирует не только хорошие решения, но и плохие: ошибка в скрипте или проверке воспроизводится быстро, уверенно и сразу для всех. Поэтому у каждого слоя автоматизации должен быть <strong>failure path</strong> — заранее описанный маршрут реакции на сбой: какие логи читать, когда допустим rerun, когда нужен rollback, как временно выключить проблемный слой и кто принимает решение. Если автоматизация не умеет безопасно ломаться, она ещё не готова к работе.
+    </div>
+
+    <section>
+      <h2>1. Автоматизация ломает громче ручной работы</h2>
+      <p>Когда человек ошибается вручную, ошибка обычно локальна: один кривой commit, одна забытая команда, один неверный README. Когда ошибается автоматизация, она ошибается быстро, уверенно и иногда сразу для всех.</p>
+      <p>Обычный день в Commerce OS: команда добавила deterministic checks в CI, advisory AI-review поверх diff и hook, который напоминает прогнать команды из README. Потом AI-reviewer помечает безопасный запрос к базе как «возможную критическую уязвимость», hook блокирует обычный markdown из-за широкого matcher, release script подцепляет не тот диапазон коммитов. Маршрут реакции не продуман — и команда действует по древнему распределённому алгоритму: кто первый запаниковал, тот и архитектор.</p>
+      <p><strong>Failure path</strong> — это маршрут реакции на сбой: что делаем при сбое, какие логи читаем, когда допустим повторный запуск, когда откат, как временно выключить проблемный слой, не снеся полпроекта, и кто имеет право это решить.</p>
+      <div class="callout">Если автоматизация не умеет безопасно ломаться, она ещё не готова к работе.</div>
+      <p>Схема реакции:</p>
+      <pre><code>Сбой автоматизации
+  → читаем логи
+  → классифицируем сбой
+  → временный или flaky → один осмысленный rerun
+  → регрессия или неверный артефакт → rollback
+  → сломана сама автоматизация → disable path
+  → проверяем результат
+  → короткий postmortem и правка артефакта</code></pre>
+      <p>В схеме нет шага «нажать rerun пять раз и надеяться»: надежда — плохой инструмент диагностики.</p>
+    </section>
+
+    <section>
+      <h2>2. Failure path: проектируем до внедрения</h2>
+      <p>Мысль «сначала включим, а сломается — тогда и разберёмся» почти всегда означает разбираться, когда горит PR, релиз подвис, а в чате написали «у меня тоже красное». Дешевле описать путь сбоя заранее.</p>
+      <p>Лучший дом для него — <code>QUALITY_GATES.md</code>: рядом с правилами для PR, docs и release candidate держите recovery-карту, где у каждого слоя видны owner, logs и способ безопасно остановиться.</p>
+      <pre><code>## Сбой и восстановление
+
+### Детерминированные CI-проверки
+- Владелец: @backend-team
+- Логи: CI job `deterministic-checks`
+- Rerun: только для flaky/timeout/network
+- Rollback: revert проблемного commit или PR
+- Disable path: временно выключать нельзя, только чинить
+
+### AI-ревью
+- Владелец: @platform-team
+- Логи: CI job `ai-review`
+- Rerun: только после подтверждённого сетевого сбоя
+- Rollback: не требуется, check advisory
+- Disable path: переменная `AI_REVIEW_ENABLED=false`</code></pre>
+      <p>Важен инженерный смысл, а не красота markdown:</p>
+      <ul>
+        <li>нет владельца — автоматизация становится «общей ответственностью», то есть ничьей;</li>
+        <li>нет пути к логам — причину ищут по памяти, чату и звёздам;</li>
+        <li>не прописан rerun — каждый запускает по настроению;</li>
+        <li>нет disable path — люди «временно» комментируют куски workflow, и эти решения живут дольше стартапов.</li>
+      </ul>
+      <p>Различайте два класса автоматизации:</p>
+      <ul>
+        <li><strong>блокирующая</strong> — build, tests, lint, type-check, secret scan; её сбой останавливает change;</li>
+        <li><strong>advisory</strong> — AI-assisted review и подобные слои; у неё другой failure path: не rollback, а корректная деградация — отключить проблемный advisory-check, зафиксировать причину, сузить правила, вернуть исправленным.</li>
+      </ul>
+      <p>Правило: каждая автоматизация в pipeline должна отвечать на вопрос <strong>«а как мы её остановим, если она сломается сама?»</strong>. Нет ответа — она пока не production-friendly даже для внутренней команды.</p>
+    </section>
+
+    <section>
+      <h2>3. Классификация сбоя, потом лечение</h2>
+      <p>Одна из дорогих ошибок — лечить сбой до того, как поняли, что сломалось. Тогда flaky-тест лечат откатом рабочего кода, ошибку hook — повторным прогоном CI, ложноположительное AI-замечание — выключением всего review-слоя.</p>
+      <p>Полезнее сначала пройти <strong>triage</strong> — определить класс сбоя по наблюдаемым симптомам.</p>
+      <table>
+        <thead><tr><th>Симптом</th><th>На что это похоже</th><th>Первый разумный шаг</th></tr></thead>
+        <tbody>
+          <tr><td>Один и тот же тест то красный, то зелёный без изменений кода</td><td>Flaky или нестабильная среда</td><td>Один осмысленный rerun и фиксация в backlog</td></tr>
+          <tr><td>После конкретного diff стабильно падает build или tests</td><td>Регрессия в коде</td><td>Читать diff и решать, нужен ли rollback</td></tr>
+          <tr><td>Hook блокирует валидное действие, например редактирование README</td><td>Дефект самой автоматизации</td><td>Disable path, потом правка matcher/handler</td></tr>
+          <tr><td>AI-reviewer нашёл «critical issue», но evidence слабое или расплывчатое</td><td>Ложноположительный AI finding</td><td>Ручная проверка, затем сужение prompt/scope</td></tr>
+          <tr><td>Release script поставил не тот tag или собрал не тот changelog</td><td>Опасный побочный эффект automation</td><td>Остановка релизного шага и rollback артефакта</td></tr>
+          <tr><td>Локально всё зелёное, а в CI красное</td><td>Различие среды, зависимостей или конфигурации</td><td>Читать CI logs, не переписывать код вслепую</td></tr>
+        </tbody>
+      </table>
+      <p>Симптом — не причина. «Красный CI» — внешний признак; причина сидит в коде, среде, скрипте проверки, устаревшей зависимости или ложноположительном AI-review. Поэтому сначала классификация.</p>
+      <p>Claude Code здесь полезен в режиме triage, а не «почини всё немедленно»:</p>
+      <pre><code>Проанализируй лог CI как инженер по triage.
+Верни:
+1. тип сбоя;
+2. вероятную причину;
+3. evidence: команда, файл или строка;
+4. что уместно: rerun, rollback или disable;
+5. минимальный следующий шаг.
+Код не меняй.</code></pre>
+      <p>Запрос ограничивает роль Claude: он не автослесарь, который без спроса разобрал полмашины, а диагност, который классифицирует сигнал и предлагает следующий шаг.</p>
+      <p>С ложноположительными AI-замечаниями особенно аккуратно: reviewer-subagent увидел проблему там, где её нет — это не повод выключать весь AI-assisted review. Чаще виноват слишком широкий фокус, слабый output contract или плохое описание evidence. Если человек ошибся на code review, мы же не увольняем всех reviewers разом. С AI так же.</p>
+    </section>
+
+    <section>
+      <h2>4. Rerun, rollback и disable — три разные реакции</h2>
+      <p>Когда automation падает, хочется сделать что-нибудь быстрое — чаще всего rerun. Чтобы pipeline не превращался в казино, различайте три реакции.</p>
+      <p><strong>Rerun</strong> — повторный запуск того же check или job без изменения артефакта. Уместен при evidence временного сбоя: сеть моргнула, внешний сервис ответил timeout, тест известен как flaky, runner странно себя повёл. Rerun — не способ убедить реальность перестать быть реальностью. При стабильной регрессии после конкретного diff он пять раз напишет то же самое, только увереннее.</p>
+      <p><strong>Rollback</strong> — возврат к последнему рабочему состоянию. На уровне PR это revert commit или откат ветки; на уровне release — возврат к предыдущему tag или удаление неверного артефакта. Нужен, когда automation уже произвела вредный результат или diff принёс регрессию. Rollback не значит «всё было зря» — часто это самый дешёвый способ вернуть рабочее состояние, а причину чинить потом.</p>
+      <p><strong>Disable path</strong> — временное выключение самой автоматизации, которая мешает. Advisory AI-reviewer сыплет ложными critical findings и парализует review; hook блокирует нормальные команды из-за широкого matcher; внутренний tool в PR pipeline трогает чужие файлы. Выключаем механизм понятным обратимым способом, потом разбираемся глубже.</p>
+      <p>Хороший disable path — не «закомментировать пол-YAML и потом забыть», а заранее предусмотренный рубильник через переменную окружения или условие запуска:</p>
+      <pre><code>jobs:
+  ai_review:
+    if: ${{ vars.AI_REVIEW_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: ./scripts/ai-review.sh # advisory check</code></pre>
+      <p>Точный синтаксис зависит от CI-провайдера, идея стабильна: automation должна выключаться цивилизованно, не с топором, а с переключателем.</p>
+      <p>Для Commerce OS это особенно важно на advisory-слоях. Работают security-reviewer, performance-reviewer и test-reviewer. Security-reviewer посыпал ложными критическими замечаниями на обычные parameterized queries — правильная реакция не снести весь multi-agent review, а изолировать проблемный specialization, временно выключить, уточнить инструкции, вернуть. Точечно, а не выбить рубильник всего здания.</p>
+      <p>Короткая логика:</p>
+      <ul>
+        <li><strong>Rerun:</strong> «не был ли это временный сбой?»</li>
+        <li><strong>Rollback:</strong> «как быстро вернуться в рабочее состояние?»</li>
+        <li><strong>Disable:</strong> «как перестать ломать workflow, пока чиним причину?»</li>
+      </ul>
+      <p>Это не синонимы и не три названия одной кнопки.</p>
+    </section>
+
+    <section>
+      <h2>5. Postmortem и автоматизация как система</h2>
+      <p>Если automation сломалась заметно и команда потратила больше пяти минут, оставьте маленькую запись — не роман на двадцать страниц, а короткий postmortem note на четыре вопроса:</p>
+      <pre><code>### Короткая заметка после сбоя
+- Что случилось: AI review пометил безопасный SQL как critical
+- Как заметили: PR завис в красном статусе, evidence слабое
+- Что сделали: выключили только `security-review`, PR проверили вручную
+- Что обновили: `QUALITY_GATES.md` и prompt reviewer-агента</code></pre>
+      <p>Смысл заметки не в бюрократии, а в вопросе: <strong>что мы изменили в самой системе после сбоя?</strong> Ответ «ничего, но в следующий раз будем внимательнее» означает, что automation воспитывает людей, а не улучшается сама.</p>
+      <p>Отсюда понятие <strong>automation maturity as system</strong> — зрелость автоматизации как системы. Взрослая автоматизация — не просто script, который «вроде работает», а набор поддерживающих друг друга элементов.</p>
+      <table>
+        <thead><tr><th>Элемент</th><th>На какой вопрос отвечает</th><th>Что происходит, если элемента нет</th></tr></thead>
+        <tbody>
+          <tr><td>Скрипт или job</td><td>Что именно запускается</td><td>У вас нет даже механики</td></tr>
+          <tr><td>Gate</td><td>Что блокирует, а что только сигнализирует</td><td>Команда спорит с красным статусом на глаз</td></tr>
+          <tr><td>Логи</td><td>Что именно произошло</td><td>Начинается гадание вместо диагностики</td></tr>
+          <tr><td>Rollback</td><td>Как вернуться в рабочее состояние</td><td>Любой сбой превращается в мини-аварию</td></tr>
+          <tr><td>Owner</td><td>Кто принимает решение и чинит</td><td>Ответственность растворяется</td></tr>
+          <tr><td>Recovery path</td><td>Что делать прямо сейчас</td><td>Все знают, что плохо, но никто не знает следующий шаг</td></tr>
+        </tbody>
+      </table>
+      <p>Поэтому automation без failure path кажется удобной только до первого реального падения. «У нас есть скрипт» и «у нас есть надёжная автоматизация» — очень разные вещи. Первое ускоряет happy path; второе умеет переживать плохие дни команды.</p>
+      <p>Для Commerce OS это фиксируется в <code>QUALITY_GATES.md</code> рядом с подробной картой:</p>
+      <pre><code>## Политика восстановления
+
+### Когда допустим rerun
+Только flaky, timeout, network issues.
+
+### Когда нужен rollback
+Если diff дал регрессию или release-артефакт создан неверно.
+
+### Когда используем disable path
+Если сломана сама автоматизация и она мешает workflow.
+
+### После нетривиального сбоя
+Обновить `QUALITY_GATES.md`, script, hook или prompt.</code></pre>
+      <div class="callout">Automation перестаёт быть «набором умных штук» и становится предсказуемой инженерной системой. Доверие строится не на «надеюсь, не упадёт», а на «если упадёт, мы знаем, где посмотреть, как остановить и как вернуть рабочее состояние».</div>
+      <p>Чем ближе automation подбирается к publish, deploy и другим рискованным действиям, тем меньше хватает одной надёжности pipeline: приходится заранее отделять допустимые операции от тех, где нужен явный человек и жёсткие права доступа. Именно тогда <code>QUALITY_GATES.md</code> работает не как красивый чек-лист, а как настоящая карта управления delivery.</p>
+    </section>
+
+    <section>
+      <h2>Что запомнить</h2>
+      <ul>
+        <li>Автоматизация масштабирует и хорошие, и плохие решения: ошибка воспроизводится быстро и для всех.</li>
+        <li>Failure path — заранее описанный маршрут реакции: логи, классификация, rerun/rollback/disable, решение и postmortem.</li>
+        <li>Если автоматизация не умеет безопасно ломаться, она ещё не готова к работе.</li>
+        <li>Проектируйте failure path до внедрения и храните его в <code>QUALITY_GATES.md</code>.</li>
+        <li>У каждого слоя должны быть owner, logs, правило rerun, rollback и disable path.</li>
+        <li>Блокирующий слой и advisory слой деградируют по-разному: advisory можно временно выключить, блокирующий — чинить.</li>
+        <li>Каждая автоматизация должна отвечать: «как мы её остановим, если она сломается сама?»</li>
+        <li>Сначала triage и класс сбоя по симптомам, потом лечение: симптом не равен причине.</li>
+        <li>Типовые классы: flaky/среда, регрессия после diff, дефект hook/automation, ложноположительный AI finding, неверный release artifact, различие local/CI.</li>
+        <li>Claude в triage возвращает тип, вероятную причину, evidence, уместное действие и минимальный шаг; код не меняет.</li>
+        <li>Ложноположительный AI-review — повод сузить prompt/scope/contract, а не выключать весь review-слой.</li>
+        <li>Rerun уместен только при временном/flaky сбое; при стабильной регрессии он бесполезен.</li>
+        <li>Rollback возвращает рабочее состояние: revert commit/ветки, предыдущий tag, удаление неверного артефакта.</li>
+        <li>Disable path — заранее предусмотренный переключатель (env/condition), а не закомментированный YAML.</li>
+        <li>Проблемный specialization multi-agent review изолируют точечно, а не отключают весь слой.</li>
+        <li>Rerun, rollback и disable отвечают на разные вопросы и не взаимозаменяемы.</li>
+        <li>После заметного сбоя (&gt;5 минут) пишите короткий postmortem на 4 вопроса, включая «что изменили в системе».</li>
+        <li>«В следующий раз будем внимательнее» — не улучшение системы; обновляйте <code>QUALITY_GATES.md</code>, script, hook или prompt.</li>
+        <li>Automation maturity as system: скрипт/job, gate, логи, rollback, owner, recovery path.</li>
+        <li>Без owner ответственность растворяется; без логов начинается гадание; без rollback любой сбой — авария.</li>
+        <li>Перед publish/deploy одной надёжности pipeline недостаточно: нужны явный человек и жёсткие права.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Практика (15–25 минут)</h2>
+      <p><strong>Цель:</strong> спроектировать failure path для слоёв автоматизации Commerce OS, классифицировать учебные сбои и оформить rerun/rollback/disable + короткий postmortem.</p>
+      <h3>Что сделать</h3>
+      <ol>
+        <li>Создайте учебную папку <code>automation-recovery-practice</code> с файлами <code>QUALITY_GATES.md</code>, <code>INCIDENTS.md</code>, <code>POSTMORTEMS.md</code> и <code>EVIDENCE_LOG.md</code>. Используйте только вымышленные данные.</li>
+        <li>В <code>QUALITY_GATES.md</code> добавьте секцию «Сбой и восстановление» для четырёх слоёв: deterministic CI checks, advisory AI-review, docs Stop hook и release/publish script. Для каждого укажите owner, logs/job, когда допустим rerun, что считать rollback и какой disable path (например, <code>AI_REVIEW_ENABLED=false</code> или условие <code>if: ${{ vars.AI_REVIEW_ENABLED == 'true' }}</code>). Отдельно отметьте, что блокирующий слой нельзя просто временно выключить, его чинят, а advisory деградирует управляемо.</li>
+        <li>В <code>INCIDENTS.md</code> разберите три вымышленных инцидента: (а) тест то красный, то зелёный без изменений кода; (б) после конкретного diff стабильно падает integration test или release script взял не тот диапазон коммитов; (в) hook блокирует валидный README или AI security-reviewer помечает безопасный SQL как critical. Для каждого выпишите наблюдаемый симптом, класс сбоя, evidence и подходящую реакцию (один rerun / rollback / disable path). Не лечите сбой до классификации.</li>
+        <li>Сформулируйте для одного инцидента triage-запрос к Claude: вернуть тип сбоя, вероятную причину, evidence (команда/файл/строка), уместное действие (<code>rerun</code>/<code>rollback</code>/<code>disable</code>) и минимальный следующий шаг; добавить «Код не меняй». Если Claude CLI недоступен, выполните triage вручную и оформите ответ как явно помеченную симуляцию.</li>
+        <li>Оформите в <code>POSTMORTEMS.md</code> короткие заметки по двум инцидентам на четыре вопроса: что случилось, как заметили, что сделали, что изменили в системе после сбоя. Обновите <code>QUALITY_GATES.md</code>, prompt reviewer-агента или условие disable path, чтобы изменение было реальным; зафиксируйте итог в <code>EVIDENCE_LOG.md</code>. Опишите, как бы вы точечно выключили только <code>security-review</code>, не отключая весь multi-agent review.</li>
+      </ol>
+      <p class="muted"><strong>Если Claude Code или CI недоступны:</strong> выполните шаги 1–5 вручную в редакторе, а triage-ответ, логи и результаты disable/rollback опишите как явно помеченную симуляцию. Критерии проверки те же.</p>
+      <h3>Проверка</h3>
+      <ul>
+        <li>В <code>QUALITY_GATES.md</code> есть recovery-карта с owner, logs, rerun, rollback и disable path для каждого слоя.</li>
+        <li>Блокирующие и advisory слои различаются по стратегии деградации; disable path реализован как обратимый переключатель, а не комментарий в YAML.</li>
+        <li>В <code>INCIDENTS.md</code> есть три инцидента с симптомом, классом, evidence и корректной реакцией.</li>
+        <li>Triage-запрос требует классификацию и evidence до правок, содержит «Код не меняй».</li>
+        <li>Rerun назначен только временному/flaky сбою; регрессия ведёт к rollback; дефект автоматизации — к disable path.</li>
+        <li>Ложноположительный AI-review разобран через сужение scope/prompt, а не отключение всего review.</li>
+        <li>В <code>POSTMORTEMS.md</code> есть четыре вопроса и конкретное «что изменили в системе», а не «будем внимательнее».</li>
+        <li>Точечное отключение <code>security-review</code> описано без выключения остальных reviewer’ов.</li>
+        <li>Если реальный запуск не выполнялся, симуляция явно помечена.</li>
+      </ul>
+    </section>
+
+    <footer>22 уровень · лекция 5. Failure path до внедрения: owner, логи, rerun/rollback/disable, triage по симптомам, postmortem и automation maturity as system. <a href="https://javarush.com/quests/lectures/ru.javarush.claude.code.lecture.level22.lecture05?quest=184" style="color:#f5a66b;">Источник</a></footer>
+  </main>
+</body>
+</html>

@@ -6,6 +6,7 @@
 - [Лекция 2 — Документация как docs-as-code артефакт](lecture2/index.html)
 - [Лекция 3 — Release automation и граница действий](lecture3/index.html)
 - [Лекция 4 — Скрипт, skill, MCP или plugin](lecture4/index.html)
+- [Лекция 5 — Automation failure recovery](lecture5/index.html)
 
 ## Дополнительно
 

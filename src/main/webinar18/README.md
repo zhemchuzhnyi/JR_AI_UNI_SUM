@@ -10,6 +10,7 @@
 - [Лекция 2 — Документация как docs-as-code артефакт](level22/lecture2/index.html)
 - [Лекция 3 — Release automation и граница действий](level22/lecture3/index.html)
 - [Лекция 4 — Скрипт, skill, MCP или plugin](level22/lecture4/index.html)
+- [Лекция 5 — Automation failure recovery](level22/lecture5/index.html)
 
 Дополнительно:
 
@@ -23,6 +24,7 @@
 - Добавлена лекция 2 уровня 22: документация как docs-as-code артефакт, delivery artifacts, сверка с кодом/командами/поведением, роль Claude-редактора, docs в PR/gate и пример README/API note.
 - Добавлена лекция 3 уровня 22: release automation и граница действий, артефакт vs действие, semver/changelog/tag, release-секция `QUALITY_GATES.md`, rollback note и сценарий релиза Commerce OS.
 - Добавлена лекция 4 уровня 22: выбор минимально достаточного инструмента (скрипт, skill, MCP, plugin), supporting helper, release-notes skill, разделение MCP/plugin и tool-readiness checklist.
+- Добавлена лекция 5 уровня 22: automation failure recovery, failure path до внедрения, owner/logs/rerun/rollback/disable, классификация сбоя, triage через Claude, postmortem и automation maturity as system.
 - Синхронизировано с презентацией вебинара 18: право блокировать и observe → required, таблица «решает Claude / применяется всегда», Stop hook, advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, manifest/integrity, идемпотентный publish, recovery по состоянию, второй пользователь и tool readiness.
 - Добавлена отдельная практика вебинара TeamOrbit и `COVERAGE.md`; презентация вебинара 18 синхронизирована с лекциями и практикой.
 - Ссылка на презентацию вебинара 18 добавлена: https://ru-claude-code-18-e816.javarush-university.workers.dev/
