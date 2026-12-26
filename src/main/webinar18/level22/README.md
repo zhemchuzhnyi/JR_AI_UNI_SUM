@@ -11,6 +11,7 @@
 ## Дополнительно
 
 - [Практика вебинара — TeamOrbit](../practice/index.html)
+- [30 контрольных вопросов уровня 22](CONTROL_QUESTIONS.html)
 - [Аудит покрытия презентации](../COVERAGE.md)
 
 Презентация вебинара 18: https://ru-claude-code-18-e816.javarush-university.workers.dev/

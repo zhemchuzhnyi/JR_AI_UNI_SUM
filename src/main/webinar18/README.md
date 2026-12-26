@@ -15,6 +15,7 @@
 Дополнительно:
 
 - [Практика вебинара — TeamOrbit: release pipeline от ветки до опубликованной версии](practice/index.html)
+- [Уровень 22 — 30 контрольных вопросов](level22/CONTROL_QUESTIONS.html)
 - [Аудит покрытия презентации](COVERAGE.md)
 
 ## Статус
@@ -27,4 +28,5 @@
 - Добавлена лекция 5 уровня 22: automation failure recovery, failure path до внедрения, owner/logs/rerun/rollback/disable, классификация сбоя, triage через Claude, postmortem и automation maturity as system.
 - Синхронизировано с презентацией вебинара 18: право блокировать и observe → required, таблица «решает Claude / применяется всегда», Stop hook, advisory `/code-review`, docs drift и генератор reference, release skill с остановкой до tag, manifest/integrity, идемпотентный publish, recovery по состоянию, второй пользователь и tool readiness.
 - Добавлена отдельная практика вебинара TeamOrbit и `COVERAGE.md`; презентация вебинара 18 синхронизирована с лекциями и практикой.
+- Добавлены 30 контрольных вопросов уровня 22: 25 базовых по лекциям и 5 прикладных сценариев; созданы `level22/CONTROL_QUESTIONS.md` и `CONTROL_QUESTIONS.html`.
 - Ссылка на презентацию вебинара 18 добавлена: https://ru-claude-code-18-e816.javarush-university.workers.dev/

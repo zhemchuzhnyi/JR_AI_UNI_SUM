@@ -25,7 +25,7 @@
 - **Вебинар 15** — уровень 19, лекции 1–5: test strategy/risk-based testing, TDD loop, unit/integration/API, E2E/smoke/regression и test data/quality review; практика ShelfWise pipeline, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 15](src/main/webinar15/COVERAGE.md).
 - **Вебинар 16** — уровень 20, лекции 1–5: verification harness, behavior preservation, characterization, safe incremental loop и архитектурный refactoring/приёмка PR; практика DeliveryQuoteService, 30 контрольных вопросов; презентация синхронизирована, аудит покрытия: [вебинар 16](src/main/webinar16/COVERAGE.md).
 - **Вебинар 17** — уровень 21, лекции 1–5: Claude Code в non-interactive mode, Environment diagnostics, GitHub Actions как переносимая схема CI, Build/packaging automation и Тесты в CI с разбором падений; практика PulseDesk (delivery contract, CI gate и AI-diagnosis без checkout), 30 контрольных вопросов; [презентация вебинара 17](https://ru-claude-code-17-c3a8.javarush-university.workers.dev/) синхронизирована, аудит покрытия: [вебинар 17](src/main/webinar17/COVERAGE.md).
-- **Вебинар 18** — уровень 22, лекции 1–5: Quality gate как граница решения, Документация как docs-as-code артефакт, Release automation, выбор инструмента (скрипт, skill, MCP или plugin) и Automation failure recovery; практика TeamOrbit; [презентация вебинара 18](https://ru-claude-code-18-e816.javarush-university.workers.dev/) синхронизирована, аудит покрытия: [вебинар 18](src/main/webinar18/COVERAGE.md).
+- **Вебинар 18** — уровень 22, лекции 1–5: Quality gate как граница решения, Документация как docs-as-code артефакт, Release automation, выбор инструмента (скрипт, skill, MCP или plugin) и Automation failure recovery; практика TeamOrbit; 30 контрольных вопросов; [презентация вебинара 18](https://ru-claude-code-18-e816.javarush-university.workers.dev/) синхронизирована, аудит покрытия: [вебинар 18](src/main/webinar18/COVERAGE.md).
 
 ## Навигация
 
@@ -76,3 +76,4 @@
 - [Вебинар 15, уровень 19 — 30 вопросов](src/main/webinar15/level19/CONTROL_QUESTIONS.md)
 - [Вебинар 16, уровень 20 — 30 вопросов](src/main/webinar16/level20/CONTROL_QUESTIONS.md)
 - [Вебинар 17, уровень 21 — 30 вопросов](src/main/webinar17/level21/CONTROL_QUESTIONS.md)
+- [Вебинар 18, уровень 22 — 30 вопросов](src/main/webinar18/level22/CONTROL_QUESTIONS.md)
